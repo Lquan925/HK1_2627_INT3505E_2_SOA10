@@ -38,3 +38,13 @@ def test_default_database_remains_local():
     assert url.drivername == "postgresql+psycopg"
     assert url.host == "localhost"
     assert url.database == "ai_student_assistant"
+
+
+def test_embedding_dimensions_default(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_DIMENSIONS", raising=False)
+    assert get_config()["EMBEDDING_DIMENSIONS"] == 1536
+
+
+def test_embedding_dimensions_from_environment(monkeypatch):
+    monkeypatch.setenv("EMBEDDING_DIMENSIONS", "768")
+    assert get_config()["EMBEDDING_DIMENSIONS"] == 768

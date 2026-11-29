@@ -35,6 +35,7 @@ def get_config() -> dict:
         "EMBEDDING_PROVIDER": os.getenv("EMBEDDING_PROVIDER", ""),
         "EMBEDDING_API_KEY": os.getenv("EMBEDDING_API_KEY", ""),
         "EMBEDDING_MODEL": os.getenv("EMBEDDING_MODEL", ""),
+        "EMBEDDING_DIMENSIONS": int(os.getenv("EMBEDDING_DIMENSIONS", "1536")),
         "AI_REQUEST_TIMEOUT_SECONDS": int(
             os.getenv("AI_REQUEST_TIMEOUT_SECONDS", "30")
         ),
