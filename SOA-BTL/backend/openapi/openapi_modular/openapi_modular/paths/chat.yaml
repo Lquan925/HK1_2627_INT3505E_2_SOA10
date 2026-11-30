@@ -40,6 +40,10 @@
               type: array
               items:
                 $ref: ../schemas/chat.yaml#/ChatSession
+      '400':
+        $ref: ../common/responses.yaml#/BadRequestError
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '403':
@@ -65,6 +69,14 @@
           application/json:
             schema:
               $ref: ../schemas/chat.yaml#/ChatSession
+      '413':
+        description: Body lớn hơn 16 KiB (REQUEST_TOO_LARGE).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ErrorResponse
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -110,6 +122,10 @@
               type: array
               items:
                 $ref: ../schemas/chat.yaml#/ChatMessageResponse
+      '400':
+        $ref: ../common/responses.yaml#/BadRequestError
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '404':
@@ -119,9 +135,10 @@
       '429':
         $ref: ../common/responses.yaml#/RateLimitError
     operationId: listChatMessages
-    description: Lấy lịch sử của owner theo thời gian, có phân trang. Không trả hoặc tái sử dụng nội dung đã mất
-      quyền sử dụng. Message SUMMARY trả lại is_partial_content và coverage_note đã lưu cùng bản tóm tắt.
-      GENERAL không cần consent Portal.
+    description: Lấy lịch sử của owner theo thời gian, có phân trang. Nếu bất kỳ nguồn nào trong toàn bộ phiên
+      mất quyền sử dụng thì trả 403 cho lịch sử cả phiên, kể cả trang không có citation của nguồn đó.
+      Message SUMMARY trả lại is_partial_content và coverage_note đã lưu cùng bản tóm tắt.
+      GENERAL không cần consent Portal. Thiếu CHAT_AUTH trả 503 khi request có token.
   post:
     tags:
     - Chat

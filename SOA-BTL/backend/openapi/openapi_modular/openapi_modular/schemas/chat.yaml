@@ -1,5 +1,6 @@
 CreateChatSessionRequest:
   type: object
+  additionalProperties: false
   required:
   - mode
   properties:
@@ -7,11 +8,14 @@ CreateChatSessionRequest:
       type: string
       example: INT3306
       minLength: 1
+      maxLength: 255
       description: Mã môn Portal; bắt buộc không rỗng với COURSE_CONTEXT; bỏ trống hoặc null với GENERAL.
       nullable: true
     course_name:
       type: string
       nullable: true
+      minLength: 1
+      maxLength: 255
       example: Kiến trúc hướng dịch vụ
     mode:
       type: string

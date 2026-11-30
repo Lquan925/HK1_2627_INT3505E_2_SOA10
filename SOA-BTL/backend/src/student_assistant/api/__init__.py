@@ -12,7 +12,7 @@ from ..modules.recommendations.api import bp as recommendations_bp
 
 
 def register_blueprints(app: Flask) -> None:
-    """Gắn các nhóm API vào ứng dụng; các Blueprint chưa có route nghiệp vụ."""
+    """Gắn các nhóm API; Documents và một phần Chat đã có route nghiệp vụ."""
     blueprints = (
         (auth_bp, "/api/v1/auth"),
         (chat_bp, "/api/v1/chat"),

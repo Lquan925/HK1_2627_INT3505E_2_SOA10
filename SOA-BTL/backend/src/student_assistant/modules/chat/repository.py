@@ -1,1 +1,99 @@
-"""Truy cập lịch sử hội thoại và ngữ cảnh hỏi đáp thuộc người dùng hiện tại (UC03)."""
+"""Persist chat data; scope every history query to its authenticated owner."""
+
+from datetime import datetime, timezone
+
+import sqlalchemy as sa
+
+from ...extensions import db
+from ..auth.models import ClientSession
+from ..documents.models import Document, DocumentAccess, DocumentChunk
+from .errors import ChatError
+from .models import ChatCitation, ChatMessage, ChatSession, MessageDocument
+
+
+def active_owner(owner_id):
+    return db.session.scalar(sa.select(ClientSession.id).where(
+        ClientSession.id == owner_id, ClientSession.revoked_at.is_(None),
+        ClientSession.expires_at > sa.func.now(),
+    )) is not None
+
+
+def owned_sessions(owner_id):
+    return sa.select(ChatSession).where(ChatSession.client_session_id == owner_id)
+
+
+def get_session(owner_id, session_id):
+    return db.session.scalar(owned_sessions(owner_id).where(ChatSession.id == session_id))
+
+
+def create_session(owner_id, *, mode, course_id, course_name):
+    session = ChatSession(client_session_id=owner_id, mode=mode, course_id=course_id, course_name=course_name)
+    db.session.add(session)
+    db.session.flush()
+    return session
+
+
+def list_sessions(owner_id, *, course_id, mode, limit, offset):
+    statement = owned_sessions(owner_id)
+    if course_id is not None:
+        statement = statement.where(ChatSession.course_id == course_id)
+    if mode is not None:
+        statement = statement.where(ChatSession.mode == mode)
+    return db.session.scalars(statement.order_by(
+        ChatSession.created_at.desc(), ChatSession.id.asc(),
+    ).limit(limit).offset(offset)).all()
+
+
+def owned_messages(owner_id, session_id):
+    return sa.select(ChatMessage).join(ChatSession).where(
+        ChatSession.client_session_id == owner_id, ChatSession.id == session_id,
+    )
+
+
+def list_messages(owner_id, session_id, *, limit, offset):
+    return db.session.scalars(owned_messages(owner_id, session_id).order_by(
+        ChatMessage.created_at.asc(), ChatMessage.id.asc(),
+    ).limit(limit).offset(offset)).all()
+
+
+def history_sources(owner_id, session_id):
+    # Check the entire source scope, not only cited chunks or the requested page:
+    # later user questions can themselves reveal a revoked earlier answer.
+    message_ids = owned_messages(owner_id, session_id).with_only_columns(ChatMessage.id)
+    return db.session.execute(sa.select(
+        Document, MessageDocument.used_purpose, DocumentAccess.access_status,
+    ).select_from(MessageDocument).join(Document).outerjoin(DocumentAccess).where(
+        MessageDocument.message_id.in_(message_ids),
+    ).distinct()).all()
+
+
+def citations(owner_id, session_id, message_ids):
+    owned_ids = owned_messages(owner_id, session_id).with_only_columns(ChatMessage.id)
+    return db.session.execute(sa.select(
+        ChatCitation, DocumentChunk.document_id,
+    ).join(DocumentChunk).where(
+        ChatCitation.message_id.in_(message_ids), ChatCitation.message_id.in_(owned_ids),
+    ).order_by(ChatCitation.id)).all()
+
+
+def add_message(owner_id, session_id, *, role, content, answer_status=None,
+                has_external_knowledge=False, external_knowledge_note=None,
+                message_type="CHAT", is_partial_content=False, coverage_note=None):
+    """Flush an internal message; caller validates business data and commits.
+
+    Used by the future send/summary services, never exposed as an arbitrary
+    message-write endpoint. Source links/citations belong in that same transaction.
+    """
+    if get_session(owner_id, session_id) is None:
+        raise ChatError(404, "CHAT_SESSION_NOT_FOUND", "Không tìm thấy phiên hội thoại.")
+    message = ChatMessage(
+        chat_session_id=session_id, role=role, content=content, answer_status=answer_status,
+        has_external_knowledge=has_external_knowledge, external_knowledge_note=external_knowledge_note,
+        message_type=message_type, is_partial_content=is_partial_content, coverage_note=coverage_note,
+        # PostgreSQL now() is identical for a whole transaction. Assign separate
+        # times so a future USER/ASSISTANT pair retains its insertion order.
+        created_at=datetime.now(timezone.utc),
+    )
+    db.session.add(message)
+    db.session.flush()
+    return message
