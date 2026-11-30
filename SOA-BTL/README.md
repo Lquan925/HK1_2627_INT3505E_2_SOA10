@@ -62,15 +62,19 @@ Không cần cài Python, PostgreSQL hoặc Node.js trên máy khi chạy bằng
 
 Nếu cổng 8000 hoặc 5432 đang được sử dụng, sao chép `.env.docker.example` thành `.env` ở thư mục gốc rồi đổi `API_PORT` hoặc `POSTGRES_PORT`. Ví dụ `API_PORT=8001` thì mở `http://localhost:8001/docs/`. File `backend/.env` dành cho chạy Python cục bộ, không được dùng làm cấu hình Docker.
 
-Xem [hướng dẫn Docker](infrastructure/docker/README.md) để đọc log, chạy test, quản lý database và cập nhật mã nguồn. Các endpoint nghiệp vụ vẫn đang là khung, chưa được triển khai.
+Xem [hướng dẫn Docker](infrastructure/docker/README.md) để đọc log, chạy test, quản lý database và cập nhật mã nguồn. Documents và [Chat](backend/src/student_assistant/modules/chat/README.md) đã có route. Chat hỗ trợ gửi câu hỏi GENERAL và COURSE_CONTEXT với RAG, lưu USER/ASSISTANT và đã ghép token/consent Auth thật; các luồng dùng nguồn Portal cần bộ xác minh quyền `PORTAL_ACCESS`.
 
 Xem [thiết kế database](docs/database.md) để biết bảng của từng module, khóa ngoại và cách đổi schema. Cột embedding dùng `vector` chưa cố định chiều; nhóm cần chốt model/kích thước trước khi thêm chỉ mục ANN và luôn lọc cùng model/chiều khi truy vấn.
 
 ## Phối hợp phát triển
+
+Documents đã dùng chung Auth và cấu hình AI với Chat qua adapter mặc định trong
+factory. Xem [hướng dẫn ghép và thử sync → RAG](backend/src/student_assistant/modules/documents/README.md).
+Các luồng sử dụng nguồn vẫn cần `PORTAL_ACCESS` để xác minh quyền hiện hành.
 
 1. Nhận module tại [bảng chia việc](docs/modules.md), xem [kiến trúc](docs/architecture.md) và [UC01–UC10](docs/use-cases.md).
 2. Cài và chạy theo [backend/README.md](backend/README.md).
 3. Chốt request/response tại [OpenAPI](backend/openapi/openapi_modular/openapi_modular/openapi.yaml) và message tại `contracts/extension-messages/` trước khi ghép UI/backend. Xem [hướng dẫn bundle/lint](backend/openapi/openapi_modular/openapi_modular/README.md).
 4. Thêm nghiệp vụ và kiểm thử trong module mình nhận; phối hợp khi đổi cấu hình chung, đăng ký Blueprint hoặc migration.
 
-Phần database đã có model, migration và seed; API nghiệp vụ, cơ chế xác thực/phân quyền tại API, provider AI và extension cài chạy được vẫn cần triển khai. Bảng phiên/consent không tự cung cấp cơ chế kiểm tra quyền. Chỉ xử lý dữ liệu Portal sau cấp quyền; không thu mật khẩu/token Portal, không tự sửa điểm hay gửi comment. API key AI đặt ở backend. RAG phải giới hạn theo người dùng/môn và trích dẫn nguồn có thật; tính điểm dùng công thức và trọng số thực tế.
+Phần database đã có model, migration và seed; client embedding/LLM đã có, Chat đã hỗ trợ tạo/liệt kê phiên, đọc lịch sử và gửi câu hỏi GENERAL bằng token Auth thật. Auth đã có API cấp/thu hồi token và quản lý consent. API gửi câu hỏi COURSE_CONTEXT đã nối embedding, truy vấn chunk và LLM, lưu nguồn/citation trong cùng transaction. Xác minh quyền Portal, các adapter tích hợp còn lại, API nghiệp vụ khác và extension cài chạy được vẫn cần triển khai. Consent không thay thế quyền truy cập nguồn Portal. Chỉ xử lý dữ liệu Portal sau cấp quyền; không thu mật khẩu/token Portal, không tự sửa điểm hay gửi comment. API key AI đặt ở backend. RAG phải giới hạn theo người dùng/môn và trích dẫn nguồn có thật; tính điểm dùng công thức và trọng số thực tế.

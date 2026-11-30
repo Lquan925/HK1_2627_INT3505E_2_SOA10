@@ -30,11 +30,14 @@ def get_config() -> dict:
         "SQLALCHEMY_TRACK_MODIFICATIONS": False,
         "OPENAPI_SPEC_DIR": os.getenv("OPENAPI_SPEC_DIR") or None,
         "LLM_PROVIDER": os.getenv("LLM_PROVIDER", ""),
+        "OLLAMA_BASE_URL": os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"),
+        "OLLAMA_CONTEXT_LENGTH": int(os.getenv("OLLAMA_CONTEXT_LENGTH", "8192")),
         "LLM_API_KEY": os.getenv("LLM_API_KEY", ""),
         "LLM_MODEL": os.getenv("LLM_MODEL", ""),
         "EMBEDDING_PROVIDER": os.getenv("EMBEDDING_PROVIDER", ""),
         "EMBEDDING_API_KEY": os.getenv("EMBEDDING_API_KEY", ""),
         "EMBEDDING_MODEL": os.getenv("EMBEDDING_MODEL", ""),
+        "EMBEDDING_DIMENSIONS": int(os.getenv("EMBEDDING_DIMENSIONS", "1536")),
         "AI_REQUEST_TIMEOUT_SECONDS": int(
             os.getenv("AI_REQUEST_TIMEOUT_SECONDS", "30")
         ),

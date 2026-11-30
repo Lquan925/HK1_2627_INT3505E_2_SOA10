@@ -2,7 +2,7 @@
 
 from flask import Flask
 
-from ..modules.auth.api import bp as auth_bp
+from ..modules.auth.api import consents_bp, sessions_bp
 from ..modules.chat.api import bp as chat_bp
 from ..modules.comments.api import bp as comments_bp
 from ..modules.documents.api import bp as documents_bp
@@ -12,9 +12,10 @@ from ..modules.recommendations.api import bp as recommendations_bp
 
 
 def register_blueprints(app: Flask) -> None:
-    """Gắn các nhóm API vào ứng dụng; các Blueprint chưa có route nghiệp vụ."""
+    """Gắn các nhóm API vào ứng dụng theo đường dẫn trong đặc tả OpenAPI."""
     blueprints = (
-        (auth_bp, "/api/v1/auth"),
+        (sessions_bp, "/api/v1/client-sessions"),
+        (consents_bp, "/api/v1/consents"),
         (chat_bp, "/api/v1/chat"),
         (documents_bp, "/api/v1/documents"),
         (quiz_reviews_bp, "/api/v1/quiz-reviews"),

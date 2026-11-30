@@ -7,8 +7,13 @@ from .models import Document, DocumentChunk
 from .repository import readable_documents
 
 
-def search_chunks(owner_id, purpose, document_ids, course_id, model, embedding, limit, query=None):
-    scope = readable_documents(owner_id, purpose, document_ids, course_id).where(
+def search_chunks(owner_id, purpose, document_ids, course_id, model, embedding, limit, query=None,
+                  *, document_scope=None):
+    # Chat supplies a trusted server-built scope using CHAT_AUTH. Documents
+    # keeps its existing DOCUMENT_AUTH scope; neither accepts SQL from clients.
+    if document_scope is None:
+        document_scope = readable_documents(owner_id, purpose, document_ids, course_id)
+    scope = document_scope.where(
         Document.index_status == "INDEXED",
     ).subquery()
     compatible = sa.and_(

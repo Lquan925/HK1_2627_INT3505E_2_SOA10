@@ -3,6 +3,8 @@
 from flask import Blueprint, g, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from ...errors import ApiError
+from ...extensions import db
 from . import repository, schemas, service, summary
 from .dependencies import require_dependency
 from .errors import DocumentError
@@ -22,11 +24,19 @@ def authenticate():
 
 @bp.errorhandler(DocumentError)
 def handle_document_error(error):
+    db.session.rollback()
     return jsonify(error_code=error.code, message=str(error)), error.status
+
+
+@bp.errorhandler(ApiError)
+def handle_shared_error(error):
+    db.session.rollback()
+    return error.to_response()
 
 
 @bp.errorhandler(RequestEntityTooLarge)
 def payload_too_large(_error):
+    db.session.rollback()
     return jsonify(error_code="DOCUMENT_TOO_LARGE", message="Dữ liệu vượt giới hạn tải lên."), 413
 
 
