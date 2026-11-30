@@ -48,6 +48,15 @@ class EmbeddingClient:
     """
 
     def __init__(self, config: Mapping[str, Any], *, http_client: httpx.Client | None = None):
+        self._local = config.get("EMBEDDING_PROVIDER") == "ollama"
+        if self._local:
+            from .ollama import settings
+            self._url, self._model, timeout, _ = settings(config, "EMBEDDING_MODEL", EmbeddingError)
+            self._dimensions = config.get("EMBEDDING_DIMENSIONS")
+            if type(self._dimensions) is not int or not 1 <= self._dimensions <= 16000:
+                raise configuration_error()
+            self._client = http_client if http_client is not None else httpx.Client(timeout=timeout, follow_redirects=False)
+            return
         provider = config.get("EMBEDDING_PROVIDER")
         api_key = config.get("EMBEDDING_API_KEY")
         model = config.get("EMBEDDING_MODEL")
@@ -91,6 +100,10 @@ class EmbeddingClient:
         vectors = []
         for start in range(0, len(texts), BATCH_SIZE):
             batch = texts[start:start + BATCH_SIZE]
+            if self._local:
+                from .ollama import embed
+                vectors.extend(embed(self._client, self._url, self._model, dimensions, batch, EmbeddingError))
+                continue
             try:
                 response = self._client.embeddings.create(
                     input=batch, model=model, dimensions=dimensions, encoding_format="float",

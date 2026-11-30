@@ -160,13 +160,19 @@ def checked_citations(items, excerpts, *, required):
 
 
 class LLMClient:
-    """OpenAI Responses API; không truy xuất DB, kiểm tra consent hoặc lưu lịch sử.
+    """OpenAI Responses hoặc Ollama local; không truy xuất DB hoặc lưu lịch sử.
 
     Model phải hỗ trợ Responses API và Structured Outputs. Khởi tạo một lần từ
     get_config()/app.config; đóng client khi ứng dụng ngừng sử dụng.
     """
 
     def __init__(self, config: Mapping[str, Any], *, http_client: httpx.Client | None = None):
+        self._local = config.get("LLM_PROVIDER") == "ollama"
+        if self._local:
+            from .ollama import settings
+            self._url, self._model, timeout, self._context = settings(config, "LLM_MODEL", LLMError)
+            self._client = http_client if http_client is not None else httpx.Client(timeout=timeout, follow_redirects=False)
+            return
         provider, key, model = config.get("LLM_PROVIDER"), config.get("LLM_API_KEY"), config.get("LLM_MODEL")
         timeout = config.get("AI_REQUEST_TIMEOUT_SECONDS", 30)
         retries = config.get("AI_MAX_RETRIES", 2)
@@ -247,6 +253,10 @@ class LLMClient:
         }
 
     def _generate(self, name, schema, payload):
+        if self._local:
+            from .ollama import generate
+            return generate(self._client, self._url, self._model, self._context,
+                            INSTRUCTIONS, schema, payload, LLMError)
         try:
             response = self._client.responses.create(
                 model=self._model, instructions=INSTRUCTIONS,
@@ -263,9 +273,22 @@ class LLMClient:
         except APIStatusError as error:
             if error.status_code in {400, 413, 422}:
                 raise invalid_input() from None
-            raise LLMError(
+            failure = LLMError(
                 503, "LLM_UNAVAILABLE", "Dịch vụ AI chưa sẵn sàng. Hãy kiểm tra cấu hình hoặc thử lại sau.",
-            ) from None
+            )
+            failure.provider_status = error.status_code
+            code = getattr(error, "code", None)
+            failure.provider_code = code if code in (
+                "invalid_api_key", "insufficient_quota", "rate_limit_exceeded",
+                "model_not_found", "permission_denied", "access_terminated",
+            ) else None
+            diagnostic = str(error).lower()
+            if error.status_code == 429 and any(term in diagnostic for term in (
+                "insufficient_quota", "exceeded your current quota", "insufficient credits",
+                "not enough quota", "credit balance", "billing hard limit",
+            )):
+                failure.provider_code = "insufficient_quota"
+            raise failure from None
         if getattr(response, "status", None) == "incomplete":
             raise LLMError(503, "LLM_RESPONSE_INCOMPLETE", "Dịch vụ AI chưa tạo xong phản hồi. Hãy thử lại.")
         output = getattr(response, "output", None)

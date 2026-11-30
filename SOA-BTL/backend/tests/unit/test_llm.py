@@ -16,6 +16,19 @@ MODEL = "gpt-4.1-mini"
 FAKE_KEY = "test-key-never-sent-to-network"
 PRIVATE_TEXT = "Private course document content. SOA gồm các dịch vụ."
 QUESTION = "SOA gồm những gì?"
+
+
+@pytest.mark.parametrize("code", ["insufficient_quota", "invalid_api_key", "unknown-private-code"])
+def test_provider_diagnostics_are_allowlisted(client_factory, code):
+    def handler(request):
+        return httpx.Response(429, json={"error": {"code": code, "message": "private provider payload"}})
+
+    client, _ = client_factory(handler)
+    with pytest.raises(LLMError) as caught:
+        client.answer_question("REST?", [], mode="GENERAL")
+    assert caught.value.provider_status == 429
+    assert caught.value.provider_code == (None if code == "unknown-private-code" else code)
+    assert "private" not in str(caught.value)
 CHUNK_ID = "b91b0d01-3891-472f-a76e-43fdb281f87e"
 
 

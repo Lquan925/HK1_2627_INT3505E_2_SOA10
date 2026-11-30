@@ -1,5 +1,10 @@
 # External Integration Layer
 
+Chat và Documents hỗ trợ provider `openai` hoặc `ollama`. Với AI local,
+xem [cấu hình Qwen3 và EmbeddingGemma](../../../scripts/OLLAMA.md).
+Ollama dùng JSON Schema và `think=false`; vẫn kiểm tra câu trả lời và citation.
+Khi đổi embedding provider/model/số chiều, cần đồng bộ lại tài liệu.
+
 llm.py và embeddings.py đóng gói API provider, timeout, retry, rate limit và lỗi. API key chỉ ở backend. portal.py chỉ dành cho API chính thức được phép; việc đọc DOM thuộc Content Script.
 
 `embeddings.py` và `llm.py` đã triển khai client OpenAI. `portal.py` còn là file khung.
