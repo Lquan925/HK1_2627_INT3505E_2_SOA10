@@ -1,0 +1,546 @@
+{
+  "info": {
+    "_postman_id": "a7f3e4b8-5e1c-4a9b-8d2e-91c8f10a2026",
+    "name": "AI Student Assistant - Integration E2E",
+    "description": "Bộ request kiểm thử tích hợp theo hợp đồng OpenAPI v2.0.0 cho 4 luồng: Auth & Consents, Documents, Chat RAG, và Grade Planning.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "session_token",
+      "value": "integration-test-token-session-a",
+      "type": "string"
+    },
+    {
+      "key": "session_a_token",
+      "value": "integration-test-token-session-a",
+      "type": "string"
+    },
+    {
+      "key": "session_b_token",
+      "value": "integration-test-token-session-b",
+      "type": "string"
+    },
+    {
+      "key": "int3306_doc_id",
+      "value": "e02fa3d8-c10f-5c3b-a2f7-4daeb87b8724",
+      "type": "string"
+    },
+    {
+      "key": "int3306_chunk_id",
+      "value": "dea244e1-ec07-53f6-8a68-6c0d70f7b517",
+      "type": "string"
+    },
+    {
+      "key": "grade_goal_id",
+      "value": "f30d8a4c-9696-55f8-9b41-e830491164f0",
+      "type": "string"
+    },
+    {
+      "key": "chat_session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_grade_goal_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & Consents (Kiên)",
+      "item": [
+        {
+          "name": "GET /consents (Missing Token -> 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        },
+        {
+          "name": "POST /client-sessions (Create Anonymous Session -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.session_token) {",
+                  "    pm.collectionVariables.set('session_token', data.session_token);",
+                  "  }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/client-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "client-sessions"]
+            }
+          }
+        },
+        {
+          "name": "PUT /consents (Grant COURSE_DOCUMENTS for INT3306 -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\"INT3306\"]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        },
+        {
+          "name": "GET /consents (List Current Consents -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        },
+        {
+          "name": "PUT /consents (Revoke COURSE_DOCUMENTS -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": false,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\"INT3306\"]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        },
+        {
+          "name": "DELETE /client-sessions/current (Revoke Session -> 204)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/client-sessions/current",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "client-sessions", "current"]
+            }
+          }
+        },
+        {
+          "name": "Session Isolation: Session B Accesses Session A Chunk -> 403/404",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_b_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/{{int3306_doc_id}}/chunks/{{int3306_chunk_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "{{int3306_doc_id}}", "chunks", "{{int3306_chunk_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Documents Flow (Hưng / Nam)",
+      "item": [
+        {
+          "name": "POST /documents/sync (Session B Without Consent -> 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_b_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"INT3306\",\n  \"external_doc_id\": \"postman-unconsented-doc\",\n  \"title\": \"Tài liệu chưa cấp quyền\",\n  \"purpose\": \"KNOWLEDGE_SEARCH\",\n  \"raw_text\": \"Nội dung test chặn 403 khi chưa cấp quyền.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/sync",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "sync"]
+            }
+          }
+        },
+        {
+          "name": "POST /documents/sync (Session A -> 201 / 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"INT3306\",\n  \"external_doc_id\": \"postman-int3306-rest\",\n  \"title\": \"Bài giảng RESTful API (Postman)\",\n  \"purpose\": \"KNOWLEDGE_SEARCH\",\n  \"source_revision\": \"postman-rev-1\",\n  \"sections\": [\n    {\n      \"text\": \"REST là phong cách kiến trúc phần mềm cho hệ thống phân tán.\",\n      \"location_label\": \"Slide 3\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/sync",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "sync"]
+            }
+          }
+        },
+        {
+          "name": "GET /documents (List Consented Documents -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents?course_id=INT3306",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents"],
+              "query": [
+                { "key": "course_id", "value": "INT3306" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /documents/search (Search Within Scope -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/search?query=SOA&course_id=INT3306&document_id={{int3306_doc_id}}&limit=5",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "search"],
+              "query": [
+                { "key": "query", "value": "SOA" },
+                { "key": "course_id", "value": "INT3306" },
+                { "key": "document_id", "value": "{{int3306_doc_id}}" },
+                { "key": "limit", "value": "5" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /documents/{document_id}/chunks/{chunk_id} (Chunk Detail -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/{{int3306_doc_id}}/chunks/{{int3306_chunk_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "{{int3306_doc_id}}", "chunks", "{{int3306_chunk_id}}"]
+            }
+          }
+        },
+        {
+          "name": "POST /documents/summarize (Summarize Document -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"document_id\": \"{{int3306_doc_id}}\",\n  \"detail_level\": \"SHORT\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/summarize",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "summarize"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Chat & RAG Flow (Quân)",
+      "item": [
+        {
+          "name": "POST /chat/sessions (GENERAL Mode -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('chat_session_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"GENERAL\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions"]
+            }
+          }
+        },
+        {
+          "name": "POST /chat/sessions (COURSE_CONTEXT INT3306 -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('chat_session_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"COURSE_CONTEXT\",\n  \"course_id\": \"INT3306\",\n  \"course_name\": \"Kiến trúc hướng dịch vụ\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions"]
+            }
+          }
+        },
+        {
+          "name": "POST /chat/sessions/{session_id}/messages (RAG With Citations -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Kiến trúc hướng dịch vụ (SOA) tổ chức phần mềm như thế nào?\",\n  \"document_ids\": [\"{{int3306_doc_id}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
+            }
+          }
+        },
+        {
+          "name": "POST /chat/sessions/{session_id}/messages (Out-of-Context -> INSUFFICIENT_CONTEXT)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Công thức nấu phở bò Hà Nội gồm những nguyên liệu gì?\",\n  \"document_ids\": [\"{{int3306_doc_id}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
+            }
+          }
+        },
+        {
+          "name": "GET /chat/sessions/{session_id}/messages (History -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Grade Planning Flow (Tấn)",
+      "item": [
+        {
+          "name": "POST /grade-goals (Create Goal INT2203 -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('created_grade_goal_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"INT2203\",\n  \"scope_type\": \"COURSE_FINAL\",\n  \"target_score\": 8.0,\n  \"max_scale\": 10.0,\n  \"grading_rule\": \"WEIGHTED_AVERAGE\",\n  \"data_source\": \"MANUAL\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals"]
+            }
+          }
+        },
+        {
+          "name": "GET /grade-goals (List Goals -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals?course_id=INT3306",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals"],
+              "query": [
+                { "key": "course_id", "value": "INT3306" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "PATCH /grade-goals/{goal_id} (Update Target Score -> 200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_score\": 8.75\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}"]
+            }
+          }
+        },
+        {
+          "name": "POST /grade-goals (Invalid: target_score > max_scale -> 400/422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"INT2203\",\n  \"scope_type\": \"QUIZ_AVERAGE\",\n  \"quiz_group_id\": \"quiz-group-invalid\",\n  \"target_score\": 11.0,\n  \"max_scale\": 10.0,\n  \"grading_rule\": \"WEIGHTED_AVERAGE\",\n  \"data_source\": \"MANUAL\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals"]
+            }
+          }
+        },
+        {
+          "name": "POST /grade-goals/{goal_id}/calculate (Invalid Weights -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Giữa kỳ\",\n      \"weight_percent\": 30,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+            }
+          }
+        },
+        {
+          "name": "POST /grade-goals/{goal_id}/calculate (Infeasible Goal -> is_feasible=false)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Thành phần đã chấm\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": 4.0,\n      \"is_completed\": true,\n      \"data_source\": \"PORTAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 40,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
