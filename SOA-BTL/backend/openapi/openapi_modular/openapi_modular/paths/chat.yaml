@@ -138,7 +138,8 @@
     description: Lấy lịch sử của owner theo thời gian, có phân trang. Nếu bất kỳ nguồn nào trong toàn bộ phiên
       mất quyền sử dụng thì trả 403 cho lịch sử cả phiên, kể cả trang không có citation của nguồn đó.
       Message SUMMARY trả lại is_partial_content và coverage_note đã lưu cùng bản tóm tắt.
-      GENERAL không cần consent Portal. Thiếu CHAT_AUTH trả 503 khi request có token.
+      GENERAL không cần consent Portal. Factory đã đăng ký CHAT_AUTH thật; xác minh môn/nguồn cần
+      PORTAL_ACCESS, thiếu verifier trả 503 khi luồng cần quyền Portal.
   post:
     tags:
     - Chat

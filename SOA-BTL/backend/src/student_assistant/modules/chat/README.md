@@ -12,10 +12,16 @@ API gửi câu hỏi `POST .../messages` chưa triển khai và chưa gọi LLM.
 có lịch sử `[]`. `repository.add_message()` là hàm ghi nội bộ để service gửi tin
 nhắn/tóm tắt ở bước tiếp theo sử dụng; không có API cho client tự ghi câu trả lời AI.
 
-## Xác thực: điểm ghép với Kiên
+## Xác thực: đã ghép với Kiên
 
 Gửi token ứng dụng bằng `X-Session-Token`. Không gửi owner ID trong request.
-Auth trong repo còn là khung, nên cần đăng ký adapter thật:
+Factory tự đăng ký `ChatAuthAdapter` trong `CHAT_AUTH`. Adapter dùng
+`shared.auth.find_active_session()` của Kiên để tra token qua hash SHA-256 và
+kiểm tra hết hạn/thu hồi trong DB. Consent được kiểm tra bằng SQL EXISTS dùng
+chung với `shared.auth.has_consent()`, đúng owner/category/purpose/phạm vi môn.
+Không cần cấu hình adapter thủ công cho GENERAL.
+
+Có thể thay adapter rõ ràng trong test hoặc khi tích hợp khác:
 
 ```python
 app = create_app({"CHAT_AUTH": auth_adapter})
@@ -35,9 +41,47 @@ Adapter thực hiện giao diện `ChatAuth` trong `dependencies.py`:
   quyền nguồn Portal hiện tại, cùng giao diện `DocumentAuth`.
 
 Chat kiểm tra thêm bản ghi `ClientSession` trong DB: tồn tại, chưa hết hạn và
-chưa thu hồi. Thiếu/sai token trả `401`; có token nhưng chưa cấu hình adapter
-trả `503 CHAT_DEPENDENCY_UNAVAILABLE`. Không có cơ chế bỏ qua auth hoặc token demo
-trong runtime. Adapter giả chỉ tồn tại trong test.
+chưa thu hồi. Thiếu/sai token trả `401 INVALID_SESSION`. Token do
+`POST /api/v1/client-sessions` cấp dùng ngay cho Chat; gọi
+`DELETE /api/v1/client-sessions/current` thu hồi thì Chat chặn ở request tiếp theo.
+Nếu chủ động xóa/đặt `CHAT_AUTH=None` thì trả `503 CHAT_DEPENDENCY_UNAVAILABLE`.
+Không có cơ chế bỏ qua auth hoặc token demo trong runtime.
+
+### Quyền Portal vẫn là dependency riêng
+
+Auth của Kiên cung cấp token và consent, chưa có xác minh quyền Portal. Adapter
+mặc định chuyển hai hàm `can_access_course`/`can_access_source` tới
+`app.config["PORTAL_ACCESS"]`. Giao diện nằm trong `integrations/portal.py`;
+cần cung cấp bộ xác minh quyền nguồn phía server khi tích hợp Portal.
+`PORTAL_ACCESS` là đối tượng Python, không phải token hay biến môi trường.
+
+- GENERAL và liệt kê phiên không cần Portal verifier.
+- Chọn môn/đọc lịch sử COURSE_CONTEXT cần xác minh quyền môn.
+- Đọc lịch sử đã dùng tài liệu còn cần consent đúng mục đích và xác minh quyền nguồn.
+- Chưa cấu hình verifier thì trả `503 SERVICE_UNAVAILABLE` khi cần kiểm tra
+  Portal; verifier trả false thì `403 CHAT_ACCESS_DENIED`.
+
+Consent kể cả `ALL_AUTHORIZED_COURSES` và bản ghi `DocumentAccess=ALLOWED` không
+thay thế xác minh quyền Portal hiện tại. Không có verifier luôn cho phép trong
+runtime; test chỉ giả lập Portal, vẫn dùng Auth và consent thật.
+
+### Thử GENERAL bằng token thật
+
+Khởi động backend và chạy migration trước. Sau đó chạy trong PowerShell:
+
+```powershell
+$baseUrl = "http://127.0.0.1:8000/api/v1"
+$identity = Invoke-RestMethod -Method Post -Uri "$baseUrl/client-sessions"
+$chatHeaders = @{ "X-Session-Token" = $identity.session_token }
+$chat = Invoke-RestMethod -Method Post -Uri "$baseUrl/chat/sessions" -Headers $chatHeaders -ContentType "application/json" -Body '{"mode":"GENERAL"}'
+Invoke-RestMethod -Uri "$baseUrl/chat/sessions" -Headers $chatHeaders
+Invoke-RestMethod -Uri "$baseUrl/chat/sessions/$($chat.id)/messages" -Headers $chatHeaders
+Invoke-RestMethod -Method Delete -Uri "$baseUrl/client-sessions/current" -Headers $chatHeaders
+# Gọi lại Chat với chatHeaders sẽ nhận 401 vì token đã thu hồi.
+```
+
+Phiên mới chưa có message nên lịch sử trả `[]`; chưa có API gửi câu hỏi.
+Không commit token thật vào source hoặc ghi token vào log.
 
 ## Tạo và liệt kê phiên
 
@@ -104,7 +148,14 @@ Từ thư mục `backend/`:
 
 Test SQLite dùng database tạm trên đĩa, kiểm tra lưu/đọc qua các request độc lập,
 rollback, phân trang, validation, owner, hết hạn/thu hồi phiên, snapshot SUMMARY
-và mất quyền nguồn. Auth là adapter giả; không gọi OpenAI hay Portal.
+và mất quyền nguồn. `test_chat.py` vẫn kiểm tra riêng module bằng adapter Auth giả.
+`test_chat_auth.py` kiểm tra tích hợp: cấp token qua API thật → tạo/đọc Chat →
+thu hồi/hết hạn; consent đúng purpose/môn/owner và thu hẹp phạm vi; chỉ quyền
+Portal được giả lập. Không gọi OpenAI hoặc Portal thật.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_chat_auth.py tests/unit/test_auth_consent_sql.py -v -p no:cacheprovider
+```
 
 Cùng bộ test có chế độ PostgreSQL, chạy migration trong schema ngẫu nhiên
 `chat_test_<uuid>`, rồi xóa đúng schema đó khi kết thúc. Đặt `TEST_DATABASE_URL`

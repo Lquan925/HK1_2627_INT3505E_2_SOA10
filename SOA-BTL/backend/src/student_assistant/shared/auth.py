@@ -30,16 +30,20 @@ def _utcnow() -> datetime:
 
 def find_active_session(token: str) -> ClientSession | None:
     """Trả phiên còn hiệu quả với token; hết hạn hoặc đã thu hồi coi như không có."""
-    if not token:
+    if not isinstance(token, str) or not token.strip() or len(token) > 4096:
         return None
-    session = db.session.scalar(
-        sa.select(ClientSession).where(ClientSession.token_hash == hash_token(token))
-    )
-    if session is None or session.revoked_at is not None:
+    token = token.strip()
+    try:
+        digest = hash_token(token)
+    except UnicodeEncodeError:
         return None
-    if session.expires_at <= _utcnow():
-        return None
-    return session
+    # SQL checks avoid naive/aware datetime comparisons on SQLite. Refresh the
+    # entity too, so a previously loaded ORM instance cannot hide a revocation.
+    return db.session.scalar(sa.select(ClientSession).where(
+        ClientSession.token_hash == digest,
+        ClientSession.revoked_at.is_(None),
+        ClientSession.expires_at > _utcnow(),
+    ).execution_options(populate_existing=True))
 
 
 def require_session(view):
@@ -63,33 +67,46 @@ def current_owner_id() -> UUID:
     return g.owner_id
 
 
+def consent_clause(
+    owner_id: UUID,
+    data_category: str,
+    purpose: str | None,
+    course_id=None,
+):
+    """SQL EXISTS for live consent; accepts a course value or outer SQL column.
+
+    ALL_AUTHORIZED_COURSES expresses consent only, never Portal membership.
+    None purpose matches any granted purpose in the requested data category.
+    """
+    conditions = [
+        DataConsent.client_session_id == owner_id,
+        DataConsent.data_category == data_category,
+        DataConsent.is_granted.is_(True),
+        DataConsent.revoked_at.is_(None),
+        DataConsent.granted_at.is_not(None),
+    ]
+    if purpose is not None:
+        conditions.append(DataConsent.purpose == purpose)
+    if course_id is not None:
+        selected_course = sa.select(1).select_from(ConsentCourse).where(
+            ConsentCourse.consent_id == DataConsent.id,
+            ConsentCourse.course_id == course_id,
+        ).correlate_except(ConsentCourse).exists()
+        conditions.append(sa.or_(
+            DataConsent.scope_type == "ALL_AUTHORIZED_COURSES",
+            sa.and_(DataConsent.scope_type == "SELECTED_COURSES", selected_course),
+        ))
+    return sa.select(1).select_from(DataConsent).where(*conditions).correlate_except(DataConsent).exists()
+
+
 def has_consent(
     owner_id: UUID,
     data_category: str,
     purpose: str,
     course_id: str | None = None,
 ) -> bool:
-    """Kiểm tra consent còn hiệu lực cho đúng mục đích và phạm vi môn."""
-    consent = db.session.scalar(
-        sa.select(DataConsent).where(
-            DataConsent.client_session_id == owner_id,
-            DataConsent.data_category == data_category,
-            DataConsent.purpose == purpose,
-            DataConsent.is_granted.is_(True),
-        )
-    )
-    if consent is None:
-        return False
-    if course_id is None:
-        return True
-    if consent.scope_type == "ALL_AUTHORIZED_COURSES":
-        return True
-    return db.session.scalar(
-        sa.select(sa.func.count()).select_from(ConsentCourse).where(
-            ConsentCourse.consent_id == consent.id,
-            ConsentCourse.course_id == course_id,
-        )
-    ) > 0
+    """Kiểm tra consent hiện hành bằng cùng biểu thức SQL mà Chat sử dụng."""
+    return db.session.scalar(sa.select(consent_clause(owner_id, data_category, purpose, course_id))) is True
 
 
 def require_consent(owner_id: UUID, data_category: str, purpose: str, course_id: str | None = None) -> None:

@@ -1,4 +1,4 @@
-"""Auth integration boundary; configure CHAT_AUTH with the real Auth adapter."""
+"""Auth interface; factory supplies ChatAuthAdapter using shared Auth by default."""
 
 from typing import Protocol
 from uuid import UUID

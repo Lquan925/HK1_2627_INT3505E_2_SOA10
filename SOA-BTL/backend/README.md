@@ -16,7 +16,7 @@ Trong từng module: `api.py` nhận HTTP; `schemas.py` kiểm tra request/respo
 
 `api/__init__.py` đăng ký Blueprint; `factory.py` nạp model từ từng module để SQLAlchemy/Migrate thấy metadata. Các URL `/api/v1/...` giữ nguyên. `shared/validation.py` dành cho validation dùng chung; `integrations/` chứa client AI. Model dùng `db` từ `extensions.py`.
 
-Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh seed phát triển. Documents đã có route xử lý tài liệu; Chat đã có API tạo/liệt kê phiên và đọc lịch sử từ DB, cùng hàm ghi message nội bộ. Client embedding/LLM đã có trong `integrations/`. Auth và các adapter tích hợp chưa hoàn thiện: xem [Chat và cách cấu hình CHAT_AUTH](src/student_assistant/modules/chat/README.md) và [client AI](src/student_assistant/integrations/README.md). [OpenAPI](openapi/openapi_modular/openapi_modular/openapi.yaml) còn mô tả cả các API chưa triển khai. Xem [hướng dẫn bundle/lint](openapi/openapi_modular/openapi_modular/README.md), [database](../docs/database.md) và [bảng chia việc](../docs/modules.md).
+Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh seed phát triển. Documents đã có route xử lý tài liệu; Chat đã có API tạo/liệt kê phiên và đọc lịch sử từ DB, cùng hàm ghi message nội bộ. Client embedding/LLM đã có trong `integrations/`. Auth đã cấp/thu hồi token và quản lý consent; factory ghép Auth thật vào Chat. Quyền môn/nguồn Portal vẫn cần `PORTAL_ACCESS`: xem [Chat và Auth](src/student_assistant/modules/chat/README.md) và [client AI](src/student_assistant/integrations/README.md). [OpenAPI](openapi/openapi_modular/openapi_modular/openapi.yaml) còn mô tả cả các API chưa triển khai. Xem [hướng dẫn bundle/lint](openapi/openapi_modular/openapi_modular/README.md), [database](../docs/database.md) và [bảng chia việc](../docs/modules.md).
 
 ## Chạy bằng Docker
 
@@ -59,7 +59,7 @@ Sau khi khởi động Flask, mở [Swagger UI](http://127.0.0.1:8000/docs/). Tr
 
 Nếu đã cài backend trước khi thêm Swagger UI, chạy lại `python -m pip install -r requirements-dev.txt` trong môi trường ảo, từ thư mục `backend/`, để cài các phụ thuộc mới.
 
-Nút **Try it out** gửi yêu cầu tới `/api/v1` trên cùng máy chủ đang phục vụ đặc tả, kể cả khi thay đổi cổng chạy Flask. Khi triển khai endpoint tạo phiên, dùng `POST /client-sessions` để lấy `session_token`, rồi bấm **Authorize** và nhập token để gửi header `X-Session-Token`. Token chỉ được giữ trong bộ nhớ của trang, không lưu qua lần tải lại. Chat hiện trả `401` nếu thiếu token, `503` nếu có token nhưng thiếu `CHAT_AUTH`; chưa có endpoint cấp token ứng dụng. Các API chưa triển khai vẫn trả `404` hoặc `405`.
+Nút **Try it out** gửi yêu cầu tới `/api/v1` trên cùng máy chủ đang phục vụ đặc tả, kể cả khi thay đổi cổng chạy Flask. Dùng `POST /client-sessions` để lấy `session_token`, rồi bấm **Authorize** và nhập token để gửi header `X-Session-Token`. Token chỉ được giữ trong bộ nhớ của trang, không lưu qua lần tải lại. Token thật dùng được cho tạo/liệt kê phiên và đọc lịch sử Chat GENERAL. Chat trả `401` nếu token thiếu/sai/hết hạn/thu hồi; COURSE_CONTEXT cần thêm verifier `PORTAL_ACCESS` (thiếu trả `503`). Các API chưa triển khai vẫn trả `404` hoặc `405`.
 
 Mặc định, Flask tìm bộ đặc tả trong `backend/openapi/openapi_modular/openapi_modular/` dựa trên vị trí mã nguồn. Khi triển khai bằng gói wheel, cần sao chép toàn bộ thư mục này vào máy chủ và đặt biến `OPENAPI_SPEC_DIR` thành đường dẫn tuyệt đối tới thư mục chứa `openapi.yaml`; giữ nguyên các thư mục `paths`, `schemas` và `common` bên trong.
 
