@@ -221,8 +221,11 @@ vụ tương ứng. Không trả exception SDK trực tiếp qua API.
 Chat đã tích hợp `LLMClient` cho API gửi câu hỏi GENERAL và lưu USER/ASSISTANT.
 Client mặc định được tạo khi gửi câu hỏi và đóng sau request; thiếu cấu hình
 không ảnh hưởng các API tạo/liệt kê phiên hoặc đọc lịch sử. Xem
-[hướng dẫn Chat](../modules/chat/README.md). Chat đã nối embedding và truy xuất RAG cho COURSE_CONTEXT; adapter tổng hợp
-`DOCUMENT_AI`/`DOCUMENT_CHAT` cho luồng Documents vẫn cần tích hợp tiếp.
+[hướng dẫn Chat](../modules/chat/README.md). Chat đã nối embedding và truy xuất RAG cho COURSE_CONTEXT.
+Factory đã ghép `DOCUMENT_AUTH` với Auth thật và `DOCUMENT_AI` với cùng client AI,
+cho phép sync tài liệu rồi hỏi bằng Chat. Xem [ghép Documents/Auth/AI](../modules/documents/README.md).
+Endpoint tóm tắt còn cần adapter `DOCUMENT_CHAT` để lưu SUMMARY; Portal thật vẫn
+cần đối tượng xác minh `PORTAL_ACCESS`.
 
 Chạy test không gọi API thật từ `backend/`:
 

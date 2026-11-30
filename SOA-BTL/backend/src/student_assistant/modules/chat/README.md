@@ -177,7 +177,8 @@ Không giữ transaction DB trong lúc gọi embedding/LLM. Client embedding m�
 `embedding_profile()` và `embed_texts(texts, model, dimensions)` khi tích hợp/test.
 Adapter được cung cấp do caller quản lý vòng đời; `CHAT_EMBEDDING=None` trả `503`.
 Chat dùng `CHAT_AUTH`, không cần cấu hình `DOCUMENT_AUTH` hoặc `DOCUMENT_AI` để
-đọc các chunk đã lập chỉ mục. Luồng nhập tài liệu vẫn dùng adapter của Documents.
+đọc các chunk đã lập chỉ mục. Factory cũng đã đăng ký adapter Auth/AI mặc định
+cho nhập tài liệu; xem [hướng dẫn sync → RAG](../documents/README.md).
 
 Kiểm thử RAG từ `backend/`:
 

@@ -2,10 +2,9 @@
 
 from uuid import UUID
 
-from flask import current_app
 from sqlalchemy.sql import ColumnElement
 
-from ...errors import service_unavailable
+from ...integrations.portal import require_portal_access
 from ...shared.auth import consent_clause, find_active_session
 
 
@@ -25,9 +24,4 @@ class ChatAuthAdapter:
 
     @staticmethod
     def _portal_access():
-        verifier = current_app.config.get("PORTAL_ACCESS")
-        if verifier is None:
-            # Consent is not evidence of current Portal membership. GENERAL
-            # never calls this method and needs no Portal integration.
-            raise service_unavailable("Chưa cấu hình PORTAL_ACCESS để xác minh quyền môn và tài liệu Portal.")
-        return verifier
+        return require_portal_access()

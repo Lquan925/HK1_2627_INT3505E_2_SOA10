@@ -46,6 +46,17 @@ def find_active_session(token: str) -> ClientSession | None:
     ).execution_options(populate_existing=True))
 
 
+def is_active_session(owner_id: UUID) -> bool:
+    """Recheck expiry/revocation in SQL after a provider or source-access call."""
+    if not isinstance(owner_id, UUID):
+        return False
+    return db.session.scalar(sa.select(ClientSession.id).where(
+        ClientSession.id == owner_id,
+        ClientSession.revoked_at.is_(None),
+        ClientSession.expires_at > _utcnow(),
+    )) is not None
+
+
 def require_session(view):
     """Chặn request thiếu token hợp lệ và gắn phiên hiện tại vào ``g``."""
 

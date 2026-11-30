@@ -68,6 +68,10 @@ Xem [thiết kế database](docs/database.md) để biết bảng của từng m
 
 ## Phối hợp phát triển
 
+Documents đã dùng chung Auth và cấu hình AI với Chat qua adapter mặc định trong
+factory. Xem [hướng dẫn ghép và thử sync → RAG](backend/src/student_assistant/modules/documents/README.md).
+Các luồng sử dụng nguồn vẫn cần `PORTAL_ACCESS` để xác minh quyền hiện hành.
+
 1. Nhận module tại [bảng chia việc](docs/modules.md), xem [kiến trúc](docs/architecture.md) và [UC01–UC10](docs/use-cases.md).
 2. Cài và chạy theo [backend/README.md](backend/README.md).
 3. Chốt request/response tại [OpenAPI](backend/openapi/openapi_modular/openapi_modular/openapi.yaml) và message tại `contracts/extension-messages/` trước khi ghép UI/backend. Xem [hướng dẫn bundle/lint](backend/openapi/openapi_modular/openapi_modular/README.md).

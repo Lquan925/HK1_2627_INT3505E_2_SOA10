@@ -1,7 +1,8 @@
 """Interfaces that Documents consumes from Auth, AI and Chat.
 
-Pass the adapters as DOCUMENT_AUTH, DOCUMENT_AI and DOCUMENT_CHAT in Flask's
-application config. These interfaces contain no provider implementations.
+Factory supplies DOCUMENT_AUTH and DOCUMENT_AI using shared Auth/AI clients.
+Explicit config overrides are preserved. DOCUMENT_CHAT is a separate dependency
+for summarization/history; these interfaces contain no provider implementations.
 """
 
 from typing import Protocol, Sequence

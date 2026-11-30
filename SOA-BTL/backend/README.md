@@ -20,6 +20,11 @@ Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh s
 
 ## Chạy bằng Docker
 
+Factory đã ghép Documents với token/consent thật và client AI dùng chung với
+Chat. Xem [hướng dẫn nhập tài liệu → hỏi đáp RAG](src/student_assistant/modules/documents/README.md)
+để cấu hình embedding, quyền Portal và chạy thử toàn bộ luồng. `PORTAL_ACCESS`
+vẫn cần bộ xác minh nguồn thực tế; endpoint tóm tắt còn cần `DOCUMENT_CHAT`.
+
 Từ thư mục gốc repo, chạy `docker compose up --build -d`, sau đó mở `http://localhost:8000/docs/`. Compose khởi động backend bằng Waitress và PostgreSQL có pgvector. Không cần tạo môi trường Python trên máy. Xem [hướng dẫn Docker](../infrastructure/docker/README.md) để đổi cổng, chạy test và quản lý database.
 
 Áp dụng schema và tùy chọn thêm fixture phát triển từ thư mục gốc:
