@@ -22,8 +22,13 @@ def owned_sessions(owner_id):
     return sa.select(ChatSession).where(ChatSession.client_session_id == owner_id)
 
 
-def get_session(owner_id, session_id):
-    return db.session.scalar(owned_sessions(owner_id).where(ChatSession.id == session_id))
+def get_session(owner_id, session_id, *, lock=False):
+    statement = owned_sessions(owner_id).where(ChatSession.id == session_id).execution_options(
+        populate_existing=True,
+    )
+    if lock:
+        statement = statement.with_for_update(of=ChatSession)
+    return db.session.scalar(statement)
 
 
 def create_session(owner_id, *, mode, course_id, course_name):
@@ -56,6 +61,19 @@ def list_messages(owner_id, session_id, *, limit, offset):
     ).limit(limit).offset(offset)).all()
 
 
+def recent_messages(owner_id, session_id):
+    """Newest first, bounded before materializing provider history."""
+    return db.session.scalars(owned_messages(owner_id, session_id).order_by(
+        ChatMessage.created_at.desc(), ChatMessage.id.desc(),
+    ).limit(20)).all()
+
+
+def latest_message_id(owner_id, session_id):
+    return db.session.scalar(owned_messages(owner_id, session_id).with_only_columns(
+        ChatMessage.id,
+    ).order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(1))
+
+
 def history_sources(owner_id, session_id):
     # Check the entire source scope, not only cited chunks or the requested page:
     # later user questions can themselves reveal a revoked earlier answer.
@@ -81,7 +99,7 @@ def add_message(owner_id, session_id, *, role, content, answer_status=None,
                 message_type="CHAT", is_partial_content=False, coverage_note=None):
     """Flush an internal message; caller validates business data and commits.
 
-    Used by the future send/summary services, never exposed as an arbitrary
+    Used by the send/summary services, never exposed as an arbitrary
     message-write endpoint. Source links/citations belong in that same transaction.
     """
     if get_session(owner_id, session_id) is None:

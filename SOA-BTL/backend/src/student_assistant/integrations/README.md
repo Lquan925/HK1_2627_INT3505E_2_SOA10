@@ -218,9 +218,11 @@ window của model. Kết quả bị cắt/chưa hoàn tất bị từ chối th
 đầu vào hoặc body lỗi provider. Adapter cần bắt lỗi này và đổi sang lỗi nghiệp
 vụ tương ứng. Không trả exception SDK trực tiếp qua API.
 
-Phần này hoàn thiện client LLM. Auth/consent, truy xuất RAG, API Chat, lưu lịch
-sử và adapter tổng hợp `DOCUMENT_AI`/`DOCUMENT_CHAT` vẫn thuộc các bước tích hợp
-tiếp theo; factory chưa tự khởi tạo các client hoặc gọi AI.
+Chat đã tích hợp `LLMClient` cho API gửi câu hỏi GENERAL và lưu USER/ASSISTANT.
+Client mặc định được tạo khi gửi câu hỏi và đóng sau request; thiếu cấu hình
+không ảnh hưởng các API tạo/liệt kê phiên hoặc đọc lịch sử. Xem
+[hướng dẫn Chat](../modules/chat/README.md). Truy xuất RAG cho COURSE_CONTEXT
+và adapter tổng hợp `DOCUMENT_AI`/`DOCUMENT_CHAT` vẫn cần tích hợp tiếp.
 
 Chạy test không gọi API thật từ `backend/`:
 

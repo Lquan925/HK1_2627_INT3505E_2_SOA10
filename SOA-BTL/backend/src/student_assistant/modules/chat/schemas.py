@@ -39,6 +39,26 @@ def create_session(data):
     return {"mode": mode, "course_id": course_id, "course_name": course_name}
 
 
+def send_message(data):
+    if not isinstance(data, dict) or set(data) - {"content", "document_ids"}:
+        raise invalid("body")
+    values = {"content": text(data.get("content"), "content", 4000)}
+    if "document_ids" in data:
+        ids = data["document_ids"]
+        if not isinstance(ids, list) or not 1 <= len(ids) <= 100:
+            raise invalid("document_ids")
+        try:
+            if any(not isinstance(value, str) for value in ids):
+                raise ValueError
+            ids = [UUID(value) for value in ids]
+        except (ValueError, AttributeError):
+            raise invalid("document_ids") from None
+        if len(set(ids)) != len(ids):
+            raise invalid("document_ids")
+        values["document_ids"] = ids
+    return values
+
+
 def pagination(args, *, filters=False):
     allowed = {"limit", "offset", "course_id", "mode"} if filters else {"limit", "offset"}
     if set(args) - allowed or any(len(args.getlist(key)) != 1 for key in args):

@@ -87,6 +87,7 @@ ChatSession:
   - mode
 SendMessageRequest:
   type: object
+  additionalProperties: false
   required:
   - content
   properties:
@@ -94,12 +95,14 @@ SendMessageRequest:
       type: string
       example: Sự khác biệt chính giữa REST và SOAP là gì?
       minLength: 1
+      maxLength: 4000
     document_ids:
       type: array
       items:
         type: string
         format: uuid
       minItems: 1
+      maxItems: 100
       uniqueItems: true
       description: ID tài liệu đã kiểm tra quyền nguồn. Backend kiểm tra owner, consent và DOCUMENT_ACCESS; ID không
         chứng minh quyền Portal. Bắt buộc trong COURSE_CONTEXT; không gửi trong GENERAL.

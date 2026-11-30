@@ -1,16 +1,20 @@
-# Chat: phiên hội thoại và lịch sử
+# Chat: phiên hội thoại, lịch sử và gửi câu hỏi
 
-Đã triển khai ba API, dùng các bảng PostgreSQL hiện có; không cần migration mới:
+Đã triển khai bốn API, dùng các bảng PostgreSQL hiện có; không cần migration mới:
 
 | Method | URL | Kết quả |
 | --- | --- | --- |
 | POST | `/api/v1/chat/sessions` | Tạo và commit phiên; trả `201` |
 | GET | `/api/v1/chat/sessions` | Danh sách phiên của owner; trả `200` |
 | GET | `/api/v1/chat/sessions/{session_id}/messages` | Lịch sử từ database; trả `200` |
+| POST | `/api/v1/chat/sessions/{session_id}/messages` | Gửi câu hỏi GENERAL, lưu USER/ASSISTANT; trả `200` |
 
-API gửi câu hỏi `POST .../messages` chưa triển khai và chưa gọi LLM. Phiên mới
-có lịch sử `[]`. `repository.add_message()` là hàm ghi nội bộ để service gửi tin
-nhắn/tóm tắt ở bước tiếp theo sử dụng; không có API cho client tự ghi câu trả lời AI.
+Phiên mới có lịch sử `[]`. API gửi câu hỏi gọi LLM cho GENERAL, trả tin nhắn
+ASSISTANT và lưu cả cặp USER/ASSISTANT trong một transaction. Client chỉ gửi câu
+hỏi, không được tự ghi câu trả lời AI. COURSE_CONTEXT chưa nối RAG: thiếu
+`document_ids` trả `422 CHAT_DOCUMENT_SCOPE_REQUIRED`; có phạm vi hợp lệ và
+quyền môn/lịch sử thì trả `503 CHAT_RAG_UNAVAILABLE`. Không gọi LLM để giả lập
+câu trả lời theo tài liệu. MULTI_COURSE_SUMMARY trả `409 CHAT_MODE_CONFLICT`.
 
 ## Xác thực: đã ghép với Kiên
 
@@ -80,8 +84,51 @@ Invoke-RestMethod -Method Delete -Uri "$baseUrl/client-sessions/current" -Header
 # Gọi lại Chat với chatHeaders sẽ nhận 401 vì token đã thu hồi.
 ```
 
-Phiên mới chưa có message nên lịch sử trả `[]`; chưa có API gửi câu hỏi.
+Phiên mới chưa có message nên lịch sử trả `[]`.
 Không commit token thật vào source hoặc ghi token vào log.
+
+## Gửi câu hỏi GENERAL
+
+Cấu hình `LLM_PROVIDER=openai`, `LLM_API_KEY` và `LLM_MODEL` ở môi trường backend;
+model cần hỗ trợ Responses API và Structured Outputs theo client LLM hiện có.
+Xem [cấu hình client AI](../../integrations/README.md). Khi chạy Python trực tiếp,
+điền `backend/.env` rồi khởi động lại backend. Khi chạy Docker, dùng các biến LLM
+trong `.env` gốc repo rồi tạo lại container backend. GENERAL không cần embedding
+hoặc quyền Portal. Thiếu cấu hình LLM chỉ làm API gửi câu hỏi trả `503`, các API
+tạo/liệt kê phiên và đọc lịch sử vẫn dùng được.
+
+Sau khi cấu hình LLM, tạo token và phiên GENERAL mới rồi gửi câu hỏi:
+
+```powershell
+$baseUrl = "http://127.0.0.1:8000/api/v1"
+$identity = Invoke-RestMethod -Method Post -Uri "$baseUrl/client-sessions"
+$chatHeaders = @{ "X-Session-Token" = $identity.session_token }
+$chat = Invoke-RestMethod -Method Post -Uri "$baseUrl/chat/sessions" -Headers $chatHeaders -ContentType "application/json" -Body '{"mode":"GENERAL"}'
+$question = @{ content = "REST và SOAP khác nhau như thế nào?" } | ConvertTo-Json
+$answer = Invoke-RestMethod -Method Post -Uri "$baseUrl/chat/sessions/$($chat.id)/messages" -Headers $chatHeaders -ContentType "application/json; charset=utf-8" -Body ([System.Text.Encoding]::UTF8.GetBytes($question))
+$answer
+Invoke-RestMethod -Uri "$baseUrl/chat/sessions/$($chat.id)/messages" -Headers $chatHeaders
+```
+
+Kết quả POST là một `ChatMessageResponse` có `role=ASSISTANT`,
+`has_external_knowledge=true`, ghi chú không dựa trên Portal và `citations=[]`.
+GET lịch sử trả lại cả câu hỏi USER và câu trả lời ASSISTANT đã lưu.
+
+- Body chỉ nhận `content` và `document_ids`; GENERAL không được gửi `document_ids`.
+  `content` sau kiểm tra được bỏ khoảng trắng đầu/cuối, phải có nội dung và tối đa
+  4000 ký tự; không nhận NUL, Unicode lỗi hoặc query string. Body tối đa 32 KiB.
+- LLM nhận tối đa 20 message mới nhất, tối đa 24000 ký tự lịch sử, theo thứ tự
+  thời gian. Token/API key không được đưa vào prompt.
+- Không giữ transaction DB trong lúc chờ AI. Trước khi ghi, kiểm tra lại owner,
+  trạng thái phiên và quyền lịch sử. Nếu có message mới trong thời gian chờ,
+  trả `409 CHAT_HISTORY_CHANGED`; client có thể gửi lại câu hỏi trên lịch sử mới.
+- Lỗi LLM/configuration trả `503`, timeout trả `504`, yêu cầu bị provider từ chối
+  hoặc vượt giới hạn trả `422`. Nội dung/citation sai từ adapter trả
+  `503 CHAT_ANSWER_INVALID`. Không lưu riêng câu hỏi hoặc câu trả lời khi thất bại.
+- Mỗi request tự tạo và đóng `LLMClient`. Test/tích hợp khác có thể đặt
+  `app.config["CHAT_AI"]` thành adapter có hàm
+  `answer_question(question, excerpts, *, history, mode)`; ứng dụng sở hữu vòng
+  đời adapter được cung cấp. `CHAT_AI=None` trả `503 CHAT_DEPENDENCY_UNAVAILABLE`.
 
 ## Tạo và liệt kê phiên
 
@@ -127,7 +174,7 @@ trả `403 CHAT_ACCESS_DENIED` cho lịch sử của cả phiên; không trả l
 đã mất quyền qua các tin nhắn tiếp nối hoặc trang sau. Metadata trong danh sách
 phiên vẫn có thể liệt kê để người dùng nhận biết hội thoại của mình.
 
-Service gửi tin nhắn/tóm tắt sau này phải ghi đầy đủ `message_documents` cho
+Service RAG/tóm tắt phải ghi đầy đủ `message_documents` cho
 mọi tài liệu đã dùng, kể cả không được trích dẫn. Ghi message, phạm vi nguồn và
 citation trong cùng transaction. Migration PostgreSQL đã có trigger kiểm tra
 owner/môn/mục đích của các liên kết.
@@ -144,6 +191,7 @@ Từ thư mục `backend/`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/integration/test_chat.py -v -p no:cacheprovider
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_chat_send.py -v -p no:cacheprovider
 ```
 
 Test SQLite dùng database tạm trên đĩa, kiểm tra lưu/đọc qua các request độc lập,

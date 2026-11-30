@@ -143,7 +143,7 @@
   post:
     tags:
     - Chat
-    summary: Gửi tin nhắn và nhận phản hồi AI (GENERAL hoặc UC03 RAG)
+    summary: Gửi câu hỏi GENERAL và nhận phản hồi AI
     parameters:
     - name: session_id
       in: path
@@ -180,10 +180,21 @@
         $ref: ../common/responses.yaml#/UnprocessableEntityError
       '409':
         $ref: ../common/responses.yaml#/ConflictError
+      '413':
+        description: Body lớn hơn 32 KiB (REQUEST_TOO_LARGE).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ErrorResponse
       '429':
         $ref: ../common/responses.yaml#/RateLimitError
     operationId: sendChatMessage
-    description: GENERAL dùng LLM và lịch sử riêng, không nhận document_ids hoặc trích dẫn Portal. COURSE_CONTEXT
-      dùng RAG trên document_ids đúng môn đã kiểm tra quyền nguồn, owner, consent KNOWLEDGE_QA và DOCUMENT_ACCESS.
-      Thiếu phạm vi/chỉ mục trả 422; không đủ ngữ cảnh trả 200 INSUFFICIENT_CONTEXT. Tách kiến thức bổ sung, không
-      tạo nguồn giả. Lưu USER/ASSISTANT; USER answer_status=null. MULTI_COURSE_SUMMARY trả 409; AI lỗi trả 503/504.
+    description: Đã triển khai GENERAL dùng LLM và tối đa 20 tin nhắn gần nhất (24000 ký tự), không nhận
+      document_ids hoặc trích dẫn Portal. Body tối đa 32 KiB, content tối đa 4000 ký tự; không nhận query.
+      Lưu USER/ASSISTANT trong cùng transaction sau khi kiểm tra lại phiên; AI lỗi không lưu tin nhắn dở dang.
+      Hội thoại thay đổi trong lúc chờ AI trả 409 CHAT_HISTORY_CHANGED để client gửi lại.
+      COURSE_CONTEXT hiện trả 422 CHAT_DOCUMENT_SCOPE_REQUIRED nếu thiếu document_ids, hoặc 503
+      CHAT_RAG_UNAVAILABLE nếu đã chọn phạm vi và có quyền môn/lịch sử. Tích hợp RAG là bước tiếp theo.
+      Thiết kế RAG sẽ dùng document_ids đúng môn đã kiểm tra quyền nguồn, owner, consent KNOWLEDGE_QA và DOCUMENT_ACCESS.
+      Khi tích hợp RAG, thiếu chỉ mục sẽ trả 422, không đủ ngữ cảnh trả 200 INSUFFICIENT_CONTEXT và nguồn
+      phải khớp tài liệu thật. USER answer_status=null. MULTI_COURSE_SUMMARY trả 409; AI lỗi trả 503/504.

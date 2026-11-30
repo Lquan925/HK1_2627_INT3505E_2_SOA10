@@ -1,4 +1,4 @@
-"""Create/list chat sessions and retrieve persisted message history."""
+"""Chat sessions, persisted history and question submission."""
 
 from flask import Blueprint, g, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
@@ -43,4 +43,15 @@ def list_sessions():
 def list_messages(session_id):
     return jsonify(service.list_messages(
         g.client_session_id, schemas.session_id(session_id), schemas.pagination(request.args),
+    ))
+
+
+@bp.post("/sessions/<session_id>/messages")
+def send_message(session_id):
+    request.max_content_length = 32 * 1024
+    if request.args:
+        raise schemas.invalid("query")
+    values = schemas.send_message(request.get_json(silent=True) if request.is_json else None)
+    return jsonify(service.send_message(
+        g.client_session_id, schemas.session_id(session_id), values,
     ))

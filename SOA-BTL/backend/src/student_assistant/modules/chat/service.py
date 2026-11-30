@@ -1,12 +1,13 @@
-"""Chat session lifecycle and permission-aware history; no LLM calls yet."""
+"""Chat lifecycle, permission-aware history and transactional question submission."""
 
 from uuid import UUID
 
 import sqlalchemy as sa
 
 from ...extensions import db
+from ...integrations.llm import ANSWER_SCHEMA, LLMError, MAX_CONTEXT_CHARS, MAX_OUTPUT_CHARS, valid_text
 from . import repository, schemas
-from .dependencies import require_auth
+from .dependencies import question_ai, require_auth
 from .errors import ChatError, access_denied, invalid_session
 
 
@@ -84,3 +85,87 @@ def list_messages(owner_id, session_id, page):
             "quoted_snippet": citation.quoted_snippet, "location_label": citation.location_label,
         })
     return [schemas.message_response(message, by_message[message.id]) for message in messages]
+
+
+def question_history(messages):
+    """Keep the most recent suffix within the LLM client's limits."""
+    history = []
+    remaining = MAX_CONTEXT_CHARS
+    for message in messages:
+        if not valid_text(message.content, min(MAX_OUTPUT_CHARS, remaining)):
+            break
+        history.append({"role": message.role.lower(), "content": message.content})
+        remaining -= len(message.content)
+    return list(reversed(history))
+
+
+def general_answer(response):
+    """Validate even injected adapters before writing or returning their output."""
+    if (
+        not isinstance(response, dict) or set(response) != set(ANSWER_SCHEMA["required"])
+        or not valid_text(response.get("content"), MAX_OUTPUT_CHARS)
+        or response["answer_status"] not in ("ANSWERED", "INSUFFICIENT_CONTEXT")
+        or response["has_external_knowledge"] is not True
+        or not valid_text(response["external_knowledge_note"], 2000)
+        or response["citations"] != []
+    ):
+        raise ChatError(503, "CHAT_ANSWER_INVALID", "Dịch vụ AI trả về câu trả lời không hợp lệ.")
+    return {
+        "content": response["content"].strip(), "answer_status": response["answer_status"],
+        "has_external_knowledge": True,
+        "external_knowledge_note": response["external_knowledge_note"].strip(),
+    }
+
+
+def send_message(owner_id, session_id, values):
+    """Persist the whole exchange only after AI success and fresh access checks."""
+    try:
+        return _send_message(owner_id, session_id, values)
+    except LLMError as error:
+        db.session.rollback()
+        raise ChatError(error.status, error.code, str(error)) from None
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+def _send_message(owner_id, session_id, values):
+    session = repository.get_session(owner_id, session_id)
+    if session is None:
+        raise ChatError(404, "CHAT_SESSION_NOT_FOUND", "Không tìm thấy phiên hội thoại.")
+    if session.mode == "MULTI_COURSE_SUMMARY":
+        raise ChatError(409, "CHAT_MODE_CONFLICT", "Phiên tóm tắt nhiều môn không hỗ trợ gửi câu hỏi.")
+    if session.mode == "GENERAL" and "document_ids" in values:
+        raise schemas.invalid("document_ids")
+    require_history_access(owner_id, session)
+    if session.mode == "COURSE_CONTEXT":
+        if "document_ids" not in values:
+            raise ChatError(422, "CHAT_DOCUMENT_SCOPE_REQUIRED", "Cần chọn tài liệu cho câu hỏi theo môn.")
+        # RAG retrieval is a separate integration step. Never pass Portal data
+        # to GENERAL or fabricate an answer while the retriever is unavailable.
+        raise ChatError(503, "CHAT_RAG_UNAVAILABLE", "Luồng hỏi đáp theo tài liệu chưa được tích hợp RAG.")
+
+    mode, course_id = session.mode, session.course_id
+    recent = repository.recent_messages(owner_id, session_id)
+    version = recent[0].id if recent else None
+    history = question_history(recent)
+    # Do not keep a database transaction/connection open across network I/O.
+    db.session.rollback()
+    with question_ai() as ai:
+        answer = general_answer(ai.answer_question(values["content"], [], history=history, mode=mode))
+
+    # Serialize the final write on PostgreSQL. A competing request that used the
+    # same history must retry, rather than interleave two stale exchanges.
+    session = repository.get_session(owner_id, session_id, lock=True)
+    if session is None:
+        raise ChatError(404, "CHAT_SESSION_NOT_FOUND", "Không tìm thấy phiên hội thoại.")
+    if (session.mode, session.course_id) != (mode, course_id):
+        raise ChatError(409, "CHAT_SESSION_CHANGED", "Phiên hội thoại vừa thay đổi. Hãy thử lại.")
+    require_history_access(owner_id, session)
+    if repository.latest_message_id(owner_id, session_id) != version:
+        raise ChatError(409, "CHAT_HISTORY_CHANGED", "Hội thoại có tin nhắn mới. Hãy gửi lại câu hỏi.")
+    repository.add_message(owner_id, session_id, role="USER", content=values["content"])
+    message = repository.add_message(owner_id, session_id, role="ASSISTANT", **answer)
+    result = schemas.message_response(message, [])
+    db.session.commit()
+    return result
