@@ -1,6 +1,7 @@
 """Persist chat data; scope every history query to its authenticated owner."""
 
 from datetime import datetime, timezone
+from uuid import UUID
 
 import sqlalchemy as sa
 
@@ -92,6 +93,30 @@ def citations(owner_id, session_id, message_ids):
     ).join(DocumentChunk).where(
         ChatCitation.message_id.in_(message_ids), ChatCitation.message_id.in_(owned_ids),
     ).order_by(ChatCitation.id)).all()
+
+
+def readable_documents(owner_id, course_id, ids, consent):
+    return sa.select(Document).join(DocumentAccess).where(
+        Document.client_session_id == owner_id, Document.course_id == course_id,
+        Document.id.in_(ids), DocumentAccess.access_status == "ALLOWED", consent,
+    )
+
+
+def add_answer_sources(message_id, sources, citations):
+    """Flush complete provenance before citations (required by DB triggers)."""
+    db.session.add_all([
+        MessageDocument(message_id=message_id, document_id=source.id,
+                        source_revision_snapshot=source.revision, used_purpose="KNOWLEDGE_QA")
+        for source in sources
+    ])
+    db.session.flush()
+    db.session.add_all([
+        ChatCitation(message_id=message_id, chunk_id=UUID(item["chunk_id"]),
+                     quoted_snippet=item["quoted_snippet"],
+                     document_title_snapshot=item["document_title"], location_label=item["location_label"])
+        for item in citations
+    ])
+    db.session.flush()
 
 
 def add_message(owner_id, session_id, *, role, content, answer_status=None,

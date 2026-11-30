@@ -8,6 +8,7 @@ from flask import current_app
 from sqlalchemy.sql import ColumnElement
 
 from ...integrations.llm import LLMClient
+from ...integrations.embeddings import EmbeddingClient
 from .errors import ChatError
 
 
@@ -37,6 +38,27 @@ def require_auth():
 class ChatAI(Protocol):
     def answer_question(self, question: str, excerpts: list[dict], *,
                         history: list[dict], mode: str) -> dict: ...
+
+
+class ChatEmbedding(Protocol):
+    def embedding_profile(self) -> tuple[str, int]: ...
+    def embed_texts(self, texts: list[str], model: str, dimensions: int) -> list[list[float]]: ...
+
+
+@contextmanager
+def question_embedding():
+    """Use the same embedding client/profile as Documents without its adapters."""
+    if "CHAT_EMBEDDING" in current_app.config:
+        adapter = current_app.config["CHAT_EMBEDDING"]
+        if adapter is None:
+            raise ChatError(503, "CHAT_DEPENDENCY_UNAVAILABLE", "Chưa cấu hình CHAT_EMBEDDING.")
+        yield adapter
+    else:
+        client = EmbeddingClient(current_app.config)
+        try:
+            yield client
+        finally:
+            client.close()
 
 
 @contextmanager

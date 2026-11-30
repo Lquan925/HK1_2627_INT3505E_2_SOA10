@@ -7,14 +7,13 @@
 | POST | `/api/v1/chat/sessions` | Tạo và commit phiên; trả `201` |
 | GET | `/api/v1/chat/sessions` | Danh sách phiên của owner; trả `200` |
 | GET | `/api/v1/chat/sessions/{session_id}/messages` | Lịch sử từ database; trả `200` |
-| POST | `/api/v1/chat/sessions/{session_id}/messages` | Gửi câu hỏi GENERAL, lưu USER/ASSISTANT; trả `200` |
+| POST | `/api/v1/chat/sessions/{session_id}/messages` | Gửi câu hỏi GENERAL hoặc COURSE_CONTEXT với RAG; trả `200` |
 
-Phiên mới có lịch sử `[]`. API gửi câu hỏi gọi LLM cho GENERAL, trả tin nhắn
-ASSISTANT và lưu cả cặp USER/ASSISTANT trong một transaction. Client chỉ gửi câu
-hỏi, không được tự ghi câu trả lời AI. COURSE_CONTEXT chưa nối RAG: thiếu
-`document_ids` trả `422 CHAT_DOCUMENT_SCOPE_REQUIRED`; có phạm vi hợp lệ và
-quyền môn/lịch sử thì trả `503 CHAT_RAG_UNAVAILABLE`. Không gọi LLM để giả lập
-câu trả lời theo tài liệu. MULTI_COURSE_SUMMARY trả `409 CHAT_MODE_CONFLICT`.
+Phiên mới có lịch sử `[]`. API gửi câu hỏi gọi LLM cho GENERAL hoặc dùng RAG
+cho COURSE_CONTEXT, trả tin nhắn ASSISTANT và lưu cả cặp USER/ASSISTANT trong
+một transaction. Client chỉ gửi câu hỏi, không được tự ghi câu trả lời AI.
+COURSE_CONTEXT bắt buộc `document_ids`; thiếu trả `422 CHAT_DOCUMENT_SCOPE_REQUIRED`.
+MULTI_COURSE_SUMMARY trả `409 CHAT_MODE_CONFLICT`.
 
 ## Xác thực: đã ghép với Kiên
 
@@ -129,6 +128,66 @@ GET lịch sử trả lại cả câu hỏi USER và câu trả lời ASSISTANT 
   `app.config["CHAT_AI"]` thành adapter có hàm
   `answer_question(question, excerpts, *, history, mode)`; ứng dụng sở hữu vòng
   đời adapter được cung cấp. `CHAT_AI=None` trả `503 CHAT_DEPENDENCY_UNAVAILABLE`.
+
+## Gửi câu hỏi COURSE_CONTEXT với RAG
+
+Cần database PostgreSQL có pgvector, tài liệu đã INDEXED, cùng embedding model
+và số chiều đã dùng khi lập chỉ mục. Cấu hình các biến `EMBEDDING_*`, `LLM_*`
+theo [client AI](../../integrations/README.md). Factory dùng Auth thật; cung cấp
+`PORTAL_ACCESS` để xác minh quyền môn/nguồn. Người dùng cần consent
+`COURSE_DOCUMENTS` với purpose `KNOWLEDGE_QA` cho đúng môn. Không có verifier
+Portal thì trả `503`; consent không thay thế quyền truy cập Portal.
+
+Tạo phiên COURSE_CONTEXT với `course_id` rồi gọi API gửi câu hỏi:
+
+```http
+POST /api/v1/chat/sessions/{session_id}/messages
+X-Session-Token: <token ứng dụng còn hiệu lực>
+Content-Type: application/json
+
+{
+  "content": "Theo bài giảng, SOA tổ chức hệ thống như thế nào?",
+  "document_ids": ["<UUID tài liệu đã nhập thuộc môn của phiên>"]
+}
+```
+
+Luồng trong `service.py` và `rag.py`:
+
+1. Kiểm tra quyền lịch sử, owner, môn, DocumentAccess và consent của toàn bộ
+   tài liệu đã chọn; tài liệu không tồn tại/sai owner/sai môn đều bị từ chối `403`.
+2. Kiểm tra chỉ mục hiện hành có chunk cùng model và số chiều; thiếu thì trả
+   `422 DOCUMENT_NOT_INDEXED`. Tạo embedding cho câu hỏi bằng client dùng chung.
+3. Dùng `documents/vector_repository.py` tìm tối đa 24 chunk có cosine similarity
+   dương, đúng owner/môn/quyền, model/số chiều và active index generation.
+   Giữ nguyên đoạn văn, tổng tối đa 24000 ký tự. Lịch sử được giới hạn riêng
+   như GENERAL; lịch sử giúp hiểu câu hỏi, không thay thế nguồn chứng minh.
+4. Gửi excerpts và lịch sử sang LLM với mode COURSE_CONTEXT. Không có chunk phù
+   hợp thì không gọi LLM, trả và lưu `INSUFFICIENT_CONTEXT`, `citations=[]`.
+   LLM có chunk nhưng thiếu căn cứ cũng được trả trạng thái này.
+5. Kiểm tra output: không có kiến thức ngoài nguồn; ANSWERED phải có 1–10
+   citation với chunk ID đã gửi và đoạn trích nguyên văn tối đa 300 ký tự.
+   Tiêu đề, document ID và vị trí lấy từ snapshot database, không nhận từ LLM.
+6. Kiểm tra lại phiên, quyền lịch sử và nguồn sau khi chờ provider. Nếu index
+   generation hoặc source revision đổi, trả `409 DOCUMENT_CHANGED` để gửi lại.
+   Lưu USER, ASSISTANT, mọi tài liệu đã gửi cho AI (kể cả không được trích dẫn)
+   và citation trong cùng transaction. Lỗi bất kỳ bước nào rollback toàn bộ.
+
+Không giữ transaction DB trong lúc gọi embedding/LLM. Client embedding mặc định
+được tạo và đóng theo request; có thể cung cấp `CHAT_EMBEDDING` với giao diện
+`embedding_profile()` và `embed_texts(texts, model, dimensions)` khi tích hợp/test.
+Adapter được cung cấp do caller quản lý vòng đời; `CHAT_EMBEDDING=None` trả `503`.
+Chat dùng `CHAT_AUTH`, không cần cấu hình `DOCUMENT_AUTH` hoặc `DOCUMENT_AI` để
+đọc các chunk đã lập chỉ mục. Luồng nhập tài liệu vẫn dùng adapter của Documents.
+
+Kiểm thử RAG từ `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_chat_rag.py -q -p no:cacheprovider
+```
+
+SQLite kiểm tra SQL scope/lưu dữ liệu thật với AI và phép tính vector giả lập.
+Khi có `TEST_DATABASE_URL` hoặc `TEST_DB_*`, cùng bộ test chạy thêm PostgreSQL,
+truy vấn pgvector và các trigger migration thật trong schema tạm riêng.
 
 ## Tạo và liệt kê phiên
 

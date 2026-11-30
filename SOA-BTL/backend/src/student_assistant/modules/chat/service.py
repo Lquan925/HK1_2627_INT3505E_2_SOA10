@@ -5,8 +5,9 @@ from uuid import UUID
 import sqlalchemy as sa
 
 from ...extensions import db
+from ...integrations.embeddings import EmbeddingError
 from ...integrations.llm import ANSWER_SCHEMA, LLMError, MAX_CONTEXT_CHARS, MAX_OUTPUT_CHARS, valid_text
-from . import repository, schemas
+from . import rag, repository, schemas
 from .dependencies import question_ai, require_auth
 from .errors import ChatError, access_denied, invalid_session
 
@@ -121,7 +122,7 @@ def send_message(owner_id, session_id, values):
     """Persist the whole exchange only after AI success and fresh access checks."""
     try:
         return _send_message(owner_id, session_id, values)
-    except LLMError as error:
+    except (LLMError, EmbeddingError) as error:
         db.session.rollback()
         raise ChatError(error.status, error.code, str(error)) from None
     except Exception:
@@ -141,22 +142,48 @@ def _send_message(owner_id, session_id, values):
     if session.mode == "COURSE_CONTEXT":
         if "document_ids" not in values:
             raise ChatError(422, "CHAT_DOCUMENT_SCOPE_REQUIRED", "Cần chọn tài liệu cho câu hỏi theo môn.")
-        # RAG retrieval is a separate integration step. Never pass Portal data
-        # to GENERAL or fabricate an answer while the retriever is unavailable.
-        raise ChatError(503, "CHAT_RAG_UNAVAILABLE", "Luồng hỏi đáp theo tài liệu chưa được tích hợp RAG.")
 
     mode, course_id = session.mode, session.course_id
     recent = repository.recent_messages(owner_id, session_id)
     version = recent[0].id if recent else None
     history = question_history(recent)
+    context = None
+    if mode == "COURSE_CONTEXT":
+        context = rag.retrieve(owner_id, course_id, values["document_ids"], values["content"])
+        # Embedding is network I/O too: source or history access may have been
+        # revoked while awaiting its response. Recheck before sending to LLM.
+        require_unchanged_session(owner_id, session_id, mode, course_id, version)
     # Do not keep a database transaction/connection open across network I/O.
     db.session.rollback()
-    with question_ai() as ai:
-        answer = general_answer(ai.answer_question(values["content"], [], history=history, mode=mode))
+    excerpts = context.excerpts() if context is not None else []
+    if context is not None and not excerpts:
+        response = rag.insufficient_answer()
+    else:
+        with question_ai() as ai:
+            response = ai.answer_question(values["content"], excerpts, history=history, mode=mode)
+    citations = []
+    if context is None:
+        answer = general_answer(response)
+    else:
+        answer, citations = rag.grounded_answer(response, context)
 
     # Serialize the final write on PostgreSQL. A competing request that used the
     # same history must retry, rather than interleave two stale exchanges.
-    session = repository.get_session(owner_id, session_id, lock=True)
+    require_unchanged_session(owner_id, session_id, mode, course_id, version, lock=True)
+    if context is not None:
+        rag.check_sources(owner_id, course_id, values["document_ids"], context.sources, lock=True)
+    repository.add_message(owner_id, session_id, role="USER", content=values["content"])
+    message = repository.add_message(owner_id, session_id, role="ASSISTANT", **answer)
+    if context is not None:
+        used = {chunk["document_id"] for chunk in context.chunks.values()}
+        repository.add_answer_sources(message.id, [context.sources[key] for key in sorted(used)], citations)
+    result = schemas.message_response(message, citations)
+    db.session.commit()
+    return result
+
+
+def require_unchanged_session(owner_id, session_id, mode, course_id, version, *, lock=False):
+    session = repository.get_session(owner_id, session_id, lock=lock)
     if session is None:
         raise ChatError(404, "CHAT_SESSION_NOT_FOUND", "Không tìm thấy phiên hội thoại.")
     if (session.mode, session.course_id) != (mode, course_id):
@@ -164,8 +191,3 @@ def _send_message(owner_id, session_id, values):
     require_history_access(owner_id, session)
     if repository.latest_message_id(owner_id, session_id) != version:
         raise ChatError(409, "CHAT_HISTORY_CHANGED", "Hội thoại có tin nhắn mới. Hãy gửi lại câu hỏi.")
-    repository.add_message(owner_id, session_id, role="USER", content=values["content"])
-    message = repository.add_message(owner_id, session_id, role="ASSISTANT", **answer)
-    result = schemas.message_response(message, [])
-    db.session.commit()
-    return result

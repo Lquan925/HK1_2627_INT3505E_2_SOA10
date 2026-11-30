@@ -211,12 +211,12 @@ def test_course_rejects_invalid_document_scope(chat_app, ids):
     assert count_messages(chat_app, session_id) == 0
 
 
-def test_course_rag_is_explicitly_unavailable_until_integrated(chat_app):
+def test_course_unknown_document_is_denied_before_ai(chat_app):
     client, path, session_id = setup_send(chat_app, mode="COURSE_CONTEXT", course_id="SOA")
     ai = chat_app.config["CHAT_AI"] = AIStub()
     response = client.post(path, json={"content": "Q", "document_ids": [str(uuid4())]}, headers=headers())
-    assert response.status_code == 503, response.json
-    assert response.json["error_code"] == "CHAT_RAG_UNAVAILABLE"
+    assert response.status_code == 403, response.json
+    assert response.json["error_code"] == "CHAT_ACCESS_DENIED"
     assert ai.calls == []
     assert count_messages(chat_app, session_id) == 0
 
