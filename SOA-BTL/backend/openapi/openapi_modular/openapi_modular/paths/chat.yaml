@@ -40,6 +40,10 @@
               type: array
               items:
                 $ref: ../schemas/chat.yaml#/ChatSession
+      '400':
+        $ref: ../common/responses.yaml#/BadRequestError
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '403':
@@ -65,6 +69,14 @@
           application/json:
             schema:
               $ref: ../schemas/chat.yaml#/ChatSession
+      '413':
+        description: Body lớn hơn 16 KiB (REQUEST_TOO_LARGE).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ErrorResponse
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -110,6 +122,10 @@
               type: array
               items:
                 $ref: ../schemas/chat.yaml#/ChatMessageResponse
+      '400':
+        $ref: ../common/responses.yaml#/BadRequestError
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '404':
@@ -119,13 +135,15 @@
       '429':
         $ref: ../common/responses.yaml#/RateLimitError
     operationId: listChatMessages
-    description: Lấy lịch sử của owner theo thời gian, có phân trang. Không trả hoặc tái sử dụng nội dung đã mất
-      quyền sử dụng. Message SUMMARY trả lại is_partial_content và coverage_note đã lưu cùng bản tóm tắt.
-      GENERAL không cần consent Portal.
+    description: Lấy lịch sử của owner theo thời gian, có phân trang. Nếu bất kỳ nguồn nào trong toàn bộ phiên
+      mất quyền sử dụng thì trả 403 cho lịch sử cả phiên, kể cả trang không có citation của nguồn đó.
+      Message SUMMARY trả lại is_partial_content và coverage_note đã lưu cùng bản tóm tắt.
+      GENERAL không cần consent Portal. Factory đã đăng ký CHAT_AUTH thật; xác minh môn/nguồn cần
+      PORTAL_ACCESS, thiếu verifier trả 503 khi luồng cần quyền Portal.
   post:
     tags:
     - Chat
-    summary: Gửi tin nhắn và nhận phản hồi AI (GENERAL hoặc UC03 RAG)
+    summary: Gửi câu hỏi GENERAL hoặc COURSE_CONTEXT với RAG và nhận phản hồi AI
     parameters:
     - name: session_id
       in: path
@@ -162,10 +180,26 @@
         $ref: ../common/responses.yaml#/UnprocessableEntityError
       '409':
         $ref: ../common/responses.yaml#/ConflictError
+      '413':
+        description: Body lớn hơn 32 KiB (REQUEST_TOO_LARGE).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ErrorResponse
       '429':
         $ref: ../common/responses.yaml#/RateLimitError
     operationId: sendChatMessage
-    description: GENERAL dùng LLM và lịch sử riêng, không nhận document_ids hoặc trích dẫn Portal. COURSE_CONTEXT
-      dùng RAG trên document_ids đúng môn đã kiểm tra quyền nguồn, owner, consent KNOWLEDGE_QA và DOCUMENT_ACCESS.
-      Thiếu phạm vi/chỉ mục trả 422; không đủ ngữ cảnh trả 200 INSUFFICIENT_CONTEXT. Tách kiến thức bổ sung, không
-      tạo nguồn giả. Lưu USER/ASSISTANT; USER answer_status=null. MULTI_COURSE_SUMMARY trả 409; AI lỗi trả 503/504.
+    description: Đã triển khai GENERAL dùng LLM và tối đa 20 tin nhắn gần nhất (24000 ký tự), không nhận
+      document_ids hoặc trích dẫn Portal. Body tối đa 32 KiB, content tối đa 4000 ký tự; không nhận query.
+      Lưu USER/ASSISTANT trong cùng transaction sau khi kiểm tra lại phiên; AI lỗi không lưu tin nhắn dở dang.
+      Hội thoại thay đổi trong lúc chờ AI trả 409 CHAT_HISTORY_CHANGED để client gửi lại.
+      COURSE_CONTEXT bắt buộc document_ids (thiếu trả 422 CHAT_DOCUMENT_SCOPE_REQUIRED); kiểm tra owner,
+      môn, quyền Portal hiện hành, consent KNOWLEDGE_QA và DocumentAccess=ALLOWED trước khi gọi embedding.
+      Tìm tối đa 24 chunk thuộc chỉ mục hiện hành, cùng model/số chiều, bằng cosine similarity dương;
+      ngữ cảnh tài liệu tối đa 24000 ký tự. Thiếu chỉ mục tương thích trả 422 DOCUMENT_NOT_INDEXED.
+      Không có chunk phù hợp trả 200 INSUFFICIENT_CONTEXT và không gọi LLM. Khi có chunk, LLM chỉ dùng
+      excerpts hiện tại, citation phải có ID thật và quote nguyên văn. COURSE_CONTEXT không dùng kiến thức ngoài nguồn.
+      Ghi mọi tài liệu đã gửi cho LLM, kể cả không xuất hiện trong citation, cùng snapshot revision/tiêu đề/vị trí.
+      Kiểm tra lại quyền sau mỗi lần gọi AI; nguồn thay đổi trong lúc xử lý trả 409 DOCUMENT_CHANGED.
+      USER answer_status=null. MULTI_COURSE_SUMMARY trả 409; AI lỗi trả 503/504. Cần cấu hình LLM,
+      embedding và PORTAL_ACCESS; Chat không phụ thuộc adapter DOCUMENT_AUTH hoặc DOCUMENT_AI.
