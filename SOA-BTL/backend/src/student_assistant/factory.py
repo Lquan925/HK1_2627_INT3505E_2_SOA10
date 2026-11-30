@@ -8,6 +8,7 @@ from flask import Flask
 from .api import register_blueprints
 from .api.docs import register_api_docs
 from .config import get_config
+from .errors import register_error_handlers
 from .extensions import db, migrate
 
 
@@ -31,6 +32,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .modules.recommendations import models as recommendation_models  # noqa: F401
 
     migrate.init_app(app, db, directory="migrations")
+    register_error_handlers(app)
     register_blueprints(app)
     register_api_docs(app)
     from .seed import register_seed_commands
