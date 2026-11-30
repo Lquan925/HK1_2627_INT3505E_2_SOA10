@@ -1,19 +1,19 @@
 # Đối chiếu Implementation – OpenAPI & Rà soát Hợp đồng API (`Nam_branch`)
 
-- **Phạm vi đối chiếu:** Đặc tả OpenAPI `2.0.0` tại `backend/openapi/openapi_modular/openapi_modular/openapi.yaml` (server prefix `/api/v1`) so với mã nguồn Flask tại `backend/src/student_assistant/` trên nhánh `Nam_branch`.
-- **Phương pháp kiểm tra:** Đọc trực tiếp từng tệp YAML đặc tả (`paths/`, `schemas/`, `common/`), kiểm tra `api/__init__.py`, các Blueprint trong `modules/*/api.py`, kiểm tra danh sách route đăng ký qua `flask --app wsgi:app routes`, và chạy bộ kiểm thử tích hợp `backend/tests/e2e/` (`4 passed, 10 failed` đều do `404`).
+- **Phạm vi đối chiếu:** Đặc tả OpenAPI `2.0.0` tại `backend/openapi/openapi_modular/openapi_modular/openapi.yaml` (server prefix `/api/v1`) so với mã nguồn Flask sau khi merge `origin/main` vào `Nam_branch`.
+- **Phương pháp kiểm tra:** Kiểm tra [`api/__init__.py`](../backend/src/student_assistant/api/__init__.py), [`factory.py`](../backend/src/student_assistant/factory.py), các Blueprint trong `modules/*/api.py`, chạy `flask --app wsgi:app routes` trong Docker, và chạy bộ kiểm thử `tests/unit`, `tests/integration`, `tests/e2e`.
 
 ---
 
-## 1. Tóm tắt nhanh hiện trạng
+## 1. Tóm tắt nhanh hiện trạng sau merge `main`
 
 | Chỉ số | Giá trị | Ghi chú |
 | --- | --- | --- |
-| Tổng endpoint trong OpenAPI | **22** | Gồm 6 nhóm nghiệp vụ (`ClientSessions`, `Consents`, `Documents`, `Chat`, `QuizReviews`, `GradePlanning`, `Recommendations`) |
-| `Implemented` | **5 / 22** | Toàn bộ thuộc module `documents` |
-| `Partial / Stub` | **0 / 22** | Các Blueprint còn lại mới khai báo `Blueprint(...)`, chưa có route |
-| `Missing / 404` | **17 / 22** | Thuộc `auth` (4), `chat` (4), `quiz_review` + `comments` (3), `grade_planning` (4), `recommendations` (2) |
-| Route hệ thống đang chạy | **4** | `/docs/`, `/docs/<path>`, `/openapi/<filename>`, `/static/<filename>` |
+| Tổng endpoint trong OpenAPI | **22** | 7 tag nghiệp vụ (`ClientSessions`, `Consents`, `Documents`, `Chat`, `QuizReviews`, `GradePlanning`, `Recommendations`) |
+| `Implemented` (khớp URL OpenAPI) | **13 / 22** | `ClientSessions` (2), `Consents` (2), `Chat` (4), `Documents` (5) |
+| `Implemented (Lệch URL Prefix)` | **4 / 22** | `GradePlanning` (4) đã cài route & service, nhưng gắn prefix `/api/v1/grade-planning/grade-goals...` thay vì `/api/v1/grade-goals...` |
+| `Missing / 404` | **5 / 22** | `QuizReviews` (2), `Comments` (1), `Recommendations` (2) |
+| Route tài liệu / hệ thống | **4** | `/docs/`, `/docs/<path>`, `/openapi/<filename>`, `/static/<filename>` |
 
 ---
 
@@ -21,77 +21,66 @@
 
 ### 2.1. Nhóm Auth & Consents (`client-sessions.yaml`, `consents.yaml`)
 
-| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Phụ thuộc / Rủi ro |
+| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú kiểm chứng |
 | --- | --- | --- | --- |
-| `POST /api/v1/client-sessions` | `Missing / 404` | Chưa kiểm chứng (dự kiến `201`, `security: []`) | `modules/auth/api.py` chưa có route. **Rủi ro prefix:** `api/__init__.py` đang gắn `auth_bp` ở `/api/v1/auth`, lệch với `/api/v1/client-sessions` trong OpenAPI. |
-| `DELETE /api/v1/client-sessions/current` | `Missing / 404` | Chưa kiểm chứng (dự kiến `204`, cần `X-Session-Token`) | Chưa có route. Cần đảm bảo token bị thu hồi không thể tái sử dụng (`401`). |
-| `GET /api/v1/consents` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 DataConsent[]`, cần `X-Session-Token`) | Chưa có route. **Rủi ro prefix:** `auth_bp` đang ở `/api/v1/auth` thay vì `/api/v1`. |
-| `PUT /api/v1/consents` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 DataConsent`, cần `X-Session-Token`) | Chưa có route. Cần đồng bộ transaction với trigger deferred `validate_consent_courses` (`SELECTED_COURSES` bắt buộc có `consent_courses`). |
+| `POST /api/v1/client-sessions` | `Implemented` | **Khớp**: `201`, `security: []`, trả `client_session_id`, `session_token`, `expires_at` | Đã tách `sessions_bp` gắn tại `/api/v1/client-sessions`. Pass trong `test_auth_consent.py`. |
+| `DELETE /api/v1/client-sessions/current` | `Implemented` | **Khớp**: `204`, bắt buộc `X-Session-Token`, token cũ sau thu hồi trả `401` | Pass trong `test_auth_consent.py::test_revoke_current_session_invalidates_token`. |
+| `GET /api/v1/consents` | `Implemented` | **Khớp**: `200 DataConsent[]`, thiếu token trả `401` | Đã tách `consents_bp` gắn tại `/api/v1/consents`. Pass trong `test_auth_consent.py`. |
+| `PUT /api/v1/consents` | `Implemented` | **Khớp**: `200 DataConsent`, cấp & thu hồi consent đúng chuẩn `SELECTED_COURSES` / `ALL_AUTHORIZED_COURSES` | Pass trong `test_auth_consent.py::test_create_session_and_grant_then_revoke_consent`. |
 
 ### 2.2. Nhóm Documents (`documents.yaml`)
 
-> **Lưu ý runtime chung:** `documents` kiểm tra `X-Session-Token` qua `@bp.before_request` và trả JSON `{"error_code", "message"}` khớp `ErrorResponse`. Tuy nhiên, module yêu cầu `app.config["DOCUMENT_AUTH"]`, `DOCUMENT_AI`, `DOCUMENT_CHAT` ([`dependencies.py`](../backend/src/student_assistant/modules/documents/dependencies.py)). Hiện tại [`factory.py`](../backend/src/student_assistant/factory.py) chưa nạp adapter production, nên gọi API thật với token (ngoài bộ test có inject adapter) sẽ nhận `503 DOCUMENT_DEPENDENCY_UNAVAILABLE`.
+> **Lưu ý runtime:** [`factory.py`](../backend/src/student_assistant/factory.py) đã cấu hình mặc định `DOCUMENT_AUTH = DocumentAuthAdapter()` và `DOCUMENT_AI = DocumentAIAdapter()` (dùng `integrations/llm.py` và `integrations/embeddings.py` hỗ trợ OpenAI / Ollama). Tuy nhiên `DocumentAuthAdapter` gọi `require_portal_access()` đọc `PORTAL_ACCESS` ([`integrations/portal.py`](../backend/src/student_assistant/integrations/portal.py)) — hiện chưa có verifier mặc định nên runtime server thật sẽ trả `503` nếu chưa cấu hình `PORTAL_ACCESS` hoặc provider AI.
 
-| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Phụ thuộc / Rủi ro |
+| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Phụ thuộc |
 | --- | --- | --- | --- |
-| `POST /api/v1/documents/sync` | `Implemented` | **Khớp cao**: `201` (tạo mới) / `200` (cập nhật), `400`, `401`, `403`, `422`, `503`; kiểm tra `X-Session-Token` | Hỗ trợ cả JSON (`raw_text`/`sections`) và `multipart/form-data`. **Chênh lệch nhỏ:** trả `413 DOCUMENT_TOO_LARGE` nếu quá 8 MiB (chưa khai báo `413` trong OpenAPI); upload `.pdf` hiện trả `503 PDF_READER_UNAVAILABLE` vì `pypdf` chưa có trong `backend/pyproject.toml`. |
-| `GET /api/v1/documents` | `Implemented` | **Khớp cao**: `200 DocumentMetadata[]`, `400`, `401`; kiểm tra `X-Session-Token` | **Chênh lệch nhỏ:** OpenAPI liệt kê `403 ForbiddenError`, nhưng code lọc theo `document_consent(...)` nên khi không có môn nào được cấp quyền sẽ trả `200 []` thay vì `403`. |
-| `GET /api/v1/documents/search` | `Implemented` | **Khớp**: `200 SearchResultItem[]`, `400`, `401`, `403`, `422`; kiểm tra `X-Session-Token` | Hỗ trợ `document_id` hoặc `document_ids` (thiếu cả hai trả `422 DOCUMENT_SCOPE_REQUIRED`). Phụ thuộc `DOCUMENT_AI.embedding_profile()` khớp model & chiều vector đã lập chỉ mục. |
-| `GET /api/v1/documents/{document_id}/chunks/{chunk_id}` | `Implemented` | **Khớp**: `200 DocumentChunkDetail`, `401`, `403`, `404`; kiểm tra `X-Session-Token` | Kiểm tra sở hữu + consent `KNOWLEDGE_SEARCH` (hoặc fallback `DOCUMENT_SUMMARY` qua `DOCUMENT_CHAT.summary_citation_title`). |
-| `POST /api/v1/documents/summarize` | `Implemented` | **Khớp cao**: `200 SummarizeResponse`, `400`, `401`, `403`, `409`, `422`, `503`; kiểm tra `X-Session-Token` | **Chênh lệch nhỏ:** Khi `document_id` không tồn tại hoặc thuộc phiên khác, `scoped_documents()` đều trả `403 DOCUMENT_ACCESS_DENIED` (tránh lộ ID) thay vì `404`. Ngoài ra phụ thuộc `DOCUMENT_CHAT.save_summary()` phải flush `message_documents` trước `chat_citations` do trigger `validate_citation_scope()`. |
+| `POST /api/v1/documents/sync` | `Implemented` | **Khớp cao**: `201` / `200`, `400`, `401`, `403`, `422`, `503`; kiểm tra `X-Session-Token` | Hỗ trợ JSON và `multipart/form-data`. Trả `413 DOCUMENT_TOO_LARGE` (> 8 MiB, chưa khai báo `413` trong OpenAPI); upload `.pdf` trả `503 PDF_READER_UNAVAILABLE` do thiếu `pypdf` trong `pyproject.toml`. |
+| `GET /api/v1/documents` | `Implemented` | **Khớp cao**: `200 DocumentMetadata[]`, `400`, `401`; kiểm tra `X-Session-Token` | Lọc theo consent nên khi chưa cấp quyền trả `200 []` thay vì `403`. |
+| `GET /api/v1/documents/search` | `Implemented` | **Khớp**: `200 SearchResultItem[]`, `400`, `401`, `403`, `422`; kiểm tra `X-Session-Token` | Pass với PostgreSQL + pgvector trong `test_documents_flow.py`. |
+| `GET /api/v1/documents/{document_id}/chunks/{chunk_id}` | `Implemented` | **Khớp**: `200 DocumentChunkDetail`, `401`, `403`, `404`; kiểm tra `X-Session-Token` | Chặn truy cập chéo phiên (`session_b` nhận `404`). |
+| `POST /api/v1/documents/summarize` | `Implemented` | **Khớp cao**: `200 SummarizeResponse`, `400`, `401`, `403`, `409`, `422`, `503` | Khi `document_id` không tồn tại hoặc thuộc phiên khác đều trả `403 DOCUMENT_ACCESS_DENIED` thay vì `404`. Phụ thuộc `DOCUMENT_CHAT` adapter. |
 
 ### 2.3. Nhóm Chat / RAG (`chat.yaml`)
 
-| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Phụ thuộc / Rủi ro |
+> **Lưu ý runtime:** [`factory.py`](../backend/src/student_assistant/factory.py) đã gắn `CHAT_AUTH = ChatAuthAdapter()`. Tương tự `Documents`, các thao tác cần Portal (`COURSE_CONTEXT`) yêu cầu `PORTAL_ACCESS`, và gửi câu hỏi dùng `LLMClient` / `EmbeddingClient` (hoặc inject `CHAT_AI` / `CHAT_EMBEDDING` khi test).
+
+| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú kiểm chứng |
 | --- | --- | --- | --- |
-| `GET /api/v1/chat/sessions` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 ChatSession[]`, cần `X-Session-Token`) | `modules/chat/api.py` mới là Blueprint trống (`prefix: /api/v1/chat` đã đúng với OpenAPI). |
-| `POST /api/v1/chat/sessions` | `Missing / 404` | Chưa kiểm chứng (dự kiến `201 ChatSession`, cần `X-Session-Token`) | Cần kiểm tra constraint DB: `GENERAL` có `course_id=NULL`, `COURSE_CONTEXT` bắt buộc có `course_id`. |
-| `GET /api/v1/chat/sessions/{session_id}/messages` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 ChatMessageResponse[]`, cần `X-Session-Token`) | Phải trả lại `is_partial_content` và `coverage_note` của message `SUMMARY`, lọc nội dung đã mất consent. |
-| `POST /api/v1/chat/sessions/{session_id}/messages` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 ChatMessageResponse`, cần `X-Session-Token`) | Cần tái sử dụng `documents/vector_repository.py`, tách `INSUFFICIENT_CONTEXT` / `has_external_knowledge`, và cài `integrations/llm.py` + `embeddings.py`. |
+| `GET /api/v1/chat/sessions` | `Implemented` | **Khớp**: `200 ChatSession[]`, phân trang & lọc `course_id`/`mode`, kiểm tra `X-Session-Token` | Prefix `/api/v1/chat` khớp OpenAPI. |
+| `POST /api/v1/chat/sessions` | `Implemented` | **Khớp**: `201 ChatSession`, `GENERAL` không cần consent, `COURSE_CONTEXT` kiểm tra `PORTAL_ACCESS` | Pass trong `test_chat_rag_flow.py` khi inject `PORTAL_ACCESS`. |
+| `GET /api/v1/chat/sessions/{session_id}/messages` | `Implemented` | **Khớp**: `200 ChatMessageResponse[]`, trả kèm `citations`, `answer_status`, `has_external_knowledge` | Pass trong `test_chat_rag_flow.py`. |
+| `POST /api/v1/chat/sessions/{session_id}/messages` | `Implemented` | **Khớp**: `200 ChatMessageResponse`, RAG có `citations`, ngoài ngữ cảnh trả `INSUFFICIENT_CONTEXT`, `GENERAL` đánh dấu `has_external_knowledge=true` | Pass `3/3` trong `test_chat_rag_flow.py` khi inject `PORTAL_ACCESS`, `CHAT_AI`, `CHAT_EMBEDDING`. |
 
 ### 2.4. Nhóm Grade Planning (`grade-planning.yaml`)
 
-| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Phụ thuộc / Rủi ro |
+| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Đường dẫn Flask thực tế | Ghi chú lệch hợp đồng |
 | --- | --- | --- | --- |
-| `GET /api/v1/grade-goals` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 GradeGoalResponse[]`, cần `X-Session-Token`) | `modules/grade_planning/api.py` chưa có route. **Rủi ro prefix:** `api/__init__.py` đang gắn `grade_planning_bp` ở `/api/v1/grade-planning`, lệch với `/api/v1/grade-goals` trong OpenAPI. |
-| `POST /api/v1/grade-goals` | `Missing / 404` | Chưa kiểm chứng (dự kiến `201 GradeGoalResponse`, cần `X-Session-Token`) | Cần xử lý `409` khi trùng partial unique index (`uq_grade_goals_course_final`, `uq_grade_goals_quiz_group`), `422` khi `target_score > max_scale` hoặc sai `grading_rule`. |
-| `PATCH /api/v1/grade-goals/{goal_id}` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 GradeGoalResponse`, cần `X-Session-Token`) | Không được thay đổi `scope_type`, `grading_rule`, `data_source` (trigger `immutable_grade_scope` cũng chặn ở DB). |
-| `POST /api/v1/grade-goals/{goal_id}/calculate` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 GradeCalculationResponse`, cần `X-Session-Token`) | Stateless; kiểm tra tổng `weight_percent == 100` (`422 INVALID_GRADE_WEIGHTS`), thiếu điểm bài đã làm (`422 INSUFFICIENT_GRADE_DATA`), và consent `GRADE_BOOK`/`GRADE_PLANNING` khi có thành phần `PORTAL`. |
+| `GET /api/v1/grade-goals` | `Implemented (Lệch prefix)` | `GET /api/v1/grade-planning/grade-goals` | **Lệch URL OpenAPI:** `api/__init__.py` gắn `grade_planning_bp` ở `/api/v1/grade-planning` trong khi `grade_planning/api.py` khai báo `@bp.get("/grade-goals")`. Gọi `/api/v1/grade-goals` bị `404`. |
+| `POST /api/v1/grade-goals` | `Implemented (Lệch prefix)` | `POST /api/v1/grade-planning/grade-goals` | Nt. (`test_grade_planning_flow.py` nhận `404`). |
+| `PATCH /api/v1/grade-goals/{goal_id}` | `Implemented (Lệch prefix)` | `PATCH /api/v1/grade-planning/grade-goals/<goal_id>` | Nt. (`test_grade_planning_flow.py` nhận `404`). |
+| `POST /api/v1/grade-goals/{goal_id}/calculate` | `Implemented (Lệch prefix)` | `POST /api/v1/grade-planning/grade-goals/<goal_id>/calculate` | Nt. (`test_grade_planning_flow.py` nhận `404`). |
 
 ### 2.5. Nhóm Quiz Reviews, Comment Suggestions & Recommendations (`quiz-reviews.yaml`, `recommendations.yaml`)
 
-| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Phụ thuộc / Rủi ro |
+| Endpoint (Method + Path) | Trạng thái trên `Nam_branch` | Khớp OpenAPI Schema / Status / `X-Session-Token` | Ghi chú chênh lệch / Rủi ro |
 | --- | --- | --- | --- |
-| `POST /api/v1/quiz-reviews` | `Missing / 404` | Chưa kiểm chứng (dự kiến `201 QuizReviewResponse`, cần `X-Session-Token`) | `modules/quiz_review/api.py` chưa có route (`prefix: /api/v1/quiz-reviews` khớp OpenAPI). |
-| `GET /api/v1/quiz-reviews/{review_id}` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 QuizReviewResponse`, cần `X-Session-Token`) | Chưa có route. |
-| `POST /api/v1/quiz-reviews/{review_id}/comment-suggestions` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 CommentSuggestionResponse`, cần `X-Session-Token`) | `modules/comments/api.py` chưa có route. **Rủi ro prefix:** `api/__init__.py` gắn `comments_bp` tại `/api/v1/comments`, lệch với `/api/v1/quiz-reviews/{review_id}/comment-suggestions`. |
-| `POST /api/v1/learning-analyses` | `Missing / 404` | Chưa kiểm chứng (dự kiến `201 LearningAnalysisResponse`, cần `X-Session-Token`) | `modules/recommendations/api.py` chưa có route. **Rủi ro prefix:** `api/__init__.py` gắn `recommendations_bp` tại `/api/v1/recommendations`, lệch với `/api/v1/learning-analyses`. |
-| `GET /api/v1/learning-analyses/{analysis_id}` | `Missing / 404` | Chưa kiểm chứng (dự kiến `200 LearningAnalysisResponse`, cần `X-Session-Token`) | Chưa có route. |
+| `POST /api/v1/quiz-reviews` | `Missing / 404` | Chưa triển khai (`modules/quiz_review/api.py` là Blueprint trống) | Prefix `/api/v1/quiz-reviews` trong `api/__init__.py` đã khớp OpenAPI. |
+| `GET /api/v1/quiz-reviews/{review_id}` | `Missing / 404` | Chưa triển khai | Nt. |
+| `POST /api/v1/quiz-reviews/{review_id}/comment-suggestions` | `Missing / 404` | Chưa triển khai (`modules/comments/api.py` là Blueprint trống) | **Rủi ro prefix:** `api/__init__.py` đang gắn `comments_bp` tại `/api/v1/comments`, lệch với `/api/v1/quiz-reviews/{review_id}/comment-suggestions`. |
+| `POST /api/v1/learning-analyses` | `Missing / 404` | Chưa triển khai (`modules/recommendations/api.py` là Blueprint trống) | **Rủi ro prefix:** `api/__init__.py` đang gắn `recommendations_bp` tại `/api/v1/recommendations`, lệch với `/api/v1/learning-analyses`. |
+| `GET /api/v1/learning-analyses/{analysis_id}` | `Missing / 404` | Chưa triển khai | Nt. |
 
 ---
 
-## 3. Các điểm lệch hợp đồng & rủi ro cần xử lý trước khi ghép nhánh
+## 3. Các điểm lệch hợp đồng & vấn đề phát hiện khi kiểm thử
 
-1. **4/7 Blueprint `url_prefix` trong [`api/__init__.py`](../backend/src/student_assistant/api/__init__.py) đang lệch với OpenAPI:**
-   - `auth_bp`: đang gắn `/api/v1/auth` $\rightarrow$ OpenAPI yêu cầu `/api/v1/client-sessions` và `/api/v1/consents` (cần gắn tại `/api/v1` hoặc tách Blueprint).
-   - `grade_planning_bp`: đang gắn `/api/v1/grade-planning` $\rightarrow$ OpenAPI yêu cầu `/api/v1/grade-goals`.
-   - `recommendations_bp`: đang gắn `/api/v1/recommendations` $\rightarrow$ OpenAPI yêu cầu `/api/v1/learning-analyses`.
-   - `comments_bp`: đang gắn `/api/v1/comments` $\rightarrow$ OpenAPI đặt route tại `/api/v1/quiz-reviews/{review_id}/comment-suggestions`.
-2. **17/22 endpoint còn thiếu (`404`):**
-   - Toàn bộ nhóm `Auth & Consents` (4), `Chat` (4), `GradePlanning` (4), `QuizReviews & Comments` (3), `Recommendations` (2) chưa được merge lên `Nam_branch` (chạy `backend/tests/e2e/` hiện pass `4/14`, fail `10/14` đều do `404`).
-3. **Thiếu dây nối adapter runtime & AI client:**
-   - `factory.py` chưa cấu hình `DOCUMENT_AUTH`, `DOCUMENT_AI`, `DOCUMENT_CHAT`; `integrations/llm.py` và `integrations/embeddings.py` chưa có implementation. Khi gọi trực tiếp qua HTTP server (`localhost:8000`) với token bất kỳ, các endpoint `documents` sẽ trả `503 DOCUMENT_DEPENDENCY_UNAVAILABLE`.
-4. **Xử lý lỗi HTTP toàn cục ([`errors.py`](../backend/src/student_assistant/errors.py)):**
-   - Mới chỉ `documents` có `@bp.errorhandler(DocumentError)` trả JSON `{"error_code", "message"}`; `errors.py` dùng chung chưa đăng ký handler trả JSON chuẩn `ErrorResponse` cho `400`/`404`/`405`/`500` ở cấp app.
+1. **Lệch `url_prefix` ở `GradePlanning` (và rủi ro ở `Comments`, `Recommendations`):**
+   - `grade_planning_bp` trong [`api/__init__.py`](../backend/src/student_assistant/api/__init__.py#L22) đang dùng `/api/v1/grade-planning`, cộng với route `/grade-goals` trong [`grade_planning/api.py`](../backend/src/student_assistant/modules/grade_planning/api.py#L12) tạo thành `/api/v1/grade-planning/grade-goals` (sai so với OpenAPI `/api/v1/grade-goals`). Cần đổi `url_prefix` sang `/api/v1` (hoặc bỏ `/grade-goals` ở decorator và gắn ở `/api/v1/grade-goals`).
+   - `comments_bp` (`/api/v1/comments`) và `recommendations_bp` (`/api/v1/recommendations`) cũng cần chỉnh tương ứng khi triển khai.
+2. **Còn `5/22` endpoint chưa triển khai (`404`):** `QuizReviews` (2), `Comments` (1), `Recommendations` (2).
+3. **`PORTAL_ACCESS` chưa có adapter runtime mặc định:**
+   - [`integrations/portal.py`](../backend/src/student_assistant/integrations/portal.py) không cung cấp verifier mặc định (`require_portal_access()` trả `503` nếu `PORTAL_ACCESS` chưa cấu hình). Cần thống nhất cách cấu hình/verifier trước khi chạy `Documents` và `Chat (COURSE_CONTEXT)` qua HTTP thật.
+4. **Lỗi teardown trên PostgreSQL trong bộ test có sẵn (`tests/integration/test_chat_auth.py`):**
+   - Khi chạy `tests/unit tests/integration` trên PostgreSQL, `test_chat_auth.py` dọn bảng theo `reversed(db.metadata.sorted_tables)` nên xóa `message_documents` trước `chat_citations`, vi phạm trigger `validate_message_document_scope()` và kéo theo `22 failed, 26 errors` trên các ca `[postgresql]` của `test_chat_auth.py`, `test_chat_rag.py`, `test_documents_auth_ai.py` (trong khi `245` unit test và toàn bộ các ca `[sqlite]` đều pass).
 5. **Chi tiết nhỏ ở `Documents`:**
-   - Thiếu `pypdf` trong `backend/pyproject.toml` nếu muốn demo sync file `.pdf` qua `multipart/form-data`.
-   - `413 DOCUMENT_TOO_LARGE` chưa được liệt kê trong `paths/documents.yaml` (`POST /documents/sync`).
-
----
-
-## 4. Khuyến nghị bước tiếp theo cho nhóm
-
-1. Khi các thành viên merge nhánh (`Kien_branch`, `Hung_branch`, `Quan_branch`, nhánh của Tấn) vào `main`:
-   - Chuẩn hóa lại `url_prefix` trong `api/__init__.py` theo đúng OpenAPI `/api/v1/...`.
-   - Nối adapter `auth`, `chat` và `integrations/` vào `create_app()`.
-2. Chạy lại `docker compose exec backend python -m flask --app wsgi:app routes` và bộ test `backend/tests/e2e/` để cập nhật trạng thái từ `Missing / 404` sang `Implemented` và phát hiện sớm sai lệch JSON field / status code.
+   - Upload `.pdf` trả `503 PDF_READER_UNAVAILABLE` do thiếu `pypdf`; `413 DOCUMENT_TOO_LARGE` chưa có trong `paths/documents.yaml`.

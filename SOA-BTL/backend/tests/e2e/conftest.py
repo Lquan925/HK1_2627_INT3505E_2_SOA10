@@ -8,7 +8,6 @@ adapters so tests execute fast without external API keys.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from hashlib import sha256
 import importlib.util
 import os
 from pathlib import Path
@@ -20,11 +19,6 @@ import sqlalchemy as sa
 
 from student_assistant import create_app
 from student_assistant.extensions import db
-from student_assistant.modules.auth.models import (
-    ClientSession,
-    ConsentCourse,
-    DataConsent,
-)
 from student_assistant.modules.chat.models import (
     ChatCitation,
     ChatMessage,
@@ -60,73 +54,14 @@ def _load_seed_module():
     )
 
 
-class DBDocumentAuthAdapter:
-    """Real PostgreSQL-backed auth & consent checker for Documents API tests."""
+class AllowPortalAccess:
+    """Test verifier implementing PortalAccess for seeded courses/sources."""
 
-    _ALL_DOC_PURPOSES = (
-        "KNOWLEDGE_QA",
-        "KNOWLEDGE_SEARCH",
-        "DOCUMENT_SUMMARY",
-        "LEARNING_ANALYSIS",
-    )
-
-    def authenticate(self, token: str | None) -> UUID | None:
-        if not token or not token.strip():
-            return None
-        token_hash = sha256(token.encode("utf-8")).hexdigest()
-        now = datetime.now(timezone.utc)
-        return db.session.scalar(
-            sa.select(ClientSession.id).where(
-                ClientSession.token_hash == token_hash,
-                ClientSession.revoked_at.is_(None),
-                ClientSession.expires_at > now,
-            )
-        )
-
-    def is_active(self, owner_id: UUID) -> bool:
-        now = datetime.now(timezone.utc)
-        return (
-            db.session.scalar(
-                sa.select(ClientSession.id).where(
-                    ClientSession.id == owner_id,
-                    ClientSession.revoked_at.is_(None),
-                    ClientSession.expires_at > now,
-                )
-            )
-            is not None
-        )
+    def can_access_course(self, owner_id: UUID, course_id: str) -> bool:
+        return True
 
     def can_access_source(self, owner_id: UUID, course_id: str, external_doc_id: str) -> bool:
         return True
-
-    def consent_clause(self, owner_id: UUID, course_id, purpose: str | None):
-        course_expr = sa.literal(course_id) if isinstance(course_id, str) else course_id
-        purpose_filter = (
-            DataConsent.purpose == purpose
-            if purpose is not None
-            else DataConsent.purpose.in_(self._ALL_DOC_PURPOSES)
-        )
-        return sa.exists(
-            sa.select(DataConsent.id).where(
-                DataConsent.client_session_id == owner_id,
-                DataConsent.data_category == "COURSE_DOCUMENTS",
-                purpose_filter,
-                DataConsent.is_granted.is_(True),
-                DataConsent.revoked_at.is_(None),
-                sa.or_(
-                    DataConsent.scope_type == "ALL_AUTHORIZED_COURSES",
-                    sa.and_(
-                        DataConsent.scope_type == "SELECTED_COURSES",
-                        sa.exists(
-                            sa.select(ConsentCourse.consent_id).where(
-                                ConsentCourse.consent_id == DataConsent.id,
-                                ConsentCourse.course_id == course_expr,
-                            )
-                        ),
-                    ),
-                ),
-            )
-        )
 
 
 class MockDocumentAIAdapter:
@@ -147,7 +82,8 @@ class MockDocumentAIAdapter:
             elif "bst" in lower or "bfs" in lower or "cây" in lower or "đồ thị" in lower:
                 vectors.append([0.1, 0.1, 0.85, 0.35, 0.0, 0.0, 0.0, 0.0])
             else:
-                vectors.append([0.5, 0.5, 0.2, 0.1, 0.0, 0.0, 0.0, 0.0])
+                # Orthogonal to seeded chunks so out-of-scope queries trigger INSUFFICIENT_CONTEXT.
+                vectors.append([0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0])
         return vectors
 
     def summarize_excerpts(self, excerpts: list[dict], detail_level: str, topic: str | None) -> dict:
@@ -156,6 +92,37 @@ class MockDocumentAIAdapter:
         prefix = f"[{detail_level}]" + (f" Chủ đề '{topic}': " if topic else " ")
         return {
             "summary": f"{prefix}Tóm tắt nội dung từ tài liệu: {quote}",
+            "citations": [{"chunk_id": first["chunk_id"], "quote": quote}],
+        }
+
+
+class MockChatAIAdapter:
+    """Deterministic local stub implementing ChatAI protocol for GENERAL and COURSE_CONTEXT."""
+
+    def answer_question(self, question: str, excerpts: list[dict], *, history: list[dict], mode: str) -> dict:
+        if mode == "GENERAL":
+            return {
+                "content": f"[GENERAL] Trả lời tham khảo cho câu hỏi: {question}",
+                "answer_status": "ANSWERED",
+                "has_external_knowledge": True,
+                "external_knowledge_note": "Kiến thức chung, không dựa trên tài liệu Portal.",
+                "citations": [],
+            }
+        if not excerpts:
+            return {
+                "content": "Chưa có đủ tài liệu phù hợp để trả lời câu hỏi.",
+                "answer_status": "INSUFFICIENT_CONTEXT",
+                "has_external_knowledge": False,
+                "external_knowledge_note": None,
+                "citations": [],
+            }
+        first = excerpts[0]
+        quote = first["text"][:80].strip()
+        return {
+            "content": f"Theo tài liệu môn học: {quote}",
+            "answer_status": "ANSWERED",
+            "has_external_knowledge": False,
+            "external_knowledge_note": None,
             "citations": [{"chunk_id": first["chunk_id"], "quote": quote}],
         }
 
@@ -280,6 +247,7 @@ def e2e_context():
 
     app = None
     try:
+        mock_ai = MockDocumentAIAdapter()
         app = create_app({
             "TESTING": True,
             "SQLALCHEMY_DATABASE_URI": url,
@@ -292,9 +260,11 @@ def e2e_context():
             "EMBEDDING_PROVIDER": "mock",
             "EMBEDDING_API_KEY": "mock-key",
             "EMBEDDING_MODEL": MockDocumentAIAdapter.MODEL,
-            "DOCUMENT_AUTH": DBDocumentAuthAdapter(),
-            "DOCUMENT_AI": MockDocumentAIAdapter(),
+            "PORTAL_ACCESS": AllowPortalAccess(),
+            "DOCUMENT_AI": mock_ai,
             "DOCUMENT_CHAT": DBDocumentChatAdapter(),
+            "CHAT_EMBEDDING": mock_ai,
+            "CHAT_AI": MockChatAIAdapter(),
         })
         with app.app_context():
             upgrade(directory=MIGRATIONS_DIR)

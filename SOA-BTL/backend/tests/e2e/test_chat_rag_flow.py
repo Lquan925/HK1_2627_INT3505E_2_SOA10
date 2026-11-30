@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import sqlalchemy as sa
 
 from student_assistant.extensions import db
@@ -48,7 +50,7 @@ def test_general_chat_session_and_message_history(client, e2e_app, seed_data, au
         count = db.session.scalar(
             sa.select(sa.func.count())
             .select_from(ChatMessage)
-            .where(ChatMessage.chat_session_id == chat_session_id)
+            .where(ChatMessage.chat_session_id == UUID(chat_session_id))
         )
         assert count >= 2
 
