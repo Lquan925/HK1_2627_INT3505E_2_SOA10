@@ -34,7 +34,7 @@ class PortalStub:
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
-def integrated_app(request, tmp_path):
+def integrated_app(request, tmp_path, clear_database):
     if request.param == "postgresql":
         app = request.getfixturevalue("postgres_app")
     else:
@@ -60,9 +60,7 @@ def integrated_app(request, tmp_path):
         with app.app_context():
             db.session.remove()
             if request.param == "postgresql":
-                for table in reversed(db.metadata.sorted_tables):
-                    db.session.execute(table.delete())
-                db.session.commit()
+                clear_database()
             else:
                 db.engine.dispose()
 
