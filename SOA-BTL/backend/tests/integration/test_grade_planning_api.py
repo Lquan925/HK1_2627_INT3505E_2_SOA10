@@ -26,15 +26,15 @@ def _grant_grade_consent(client, token: str, course_ids: list[str], is_granted: 
 
 
 def test_grade_planning_requires_valid_session(api_client):
-    assert api_client.get("/api/v1/grade-planning/grade-goals").status_code == 401
-    assert api_client.post("/api/v1/grade-planning/grade-goals", json={}).status_code == 401
+    assert api_client.get("/api/v1/grade-goals").status_code == 401
+    assert api_client.post("/api/v1/grade-goals", json={}).status_code == 401
 
 
 def test_create_list_update_and_calculate_manual_goal_flow(api_client):
     token = _create_session(api_client)
 
     create_resp = api_client.post(
-        "/api/v1/grade-planning/grade-goals",
+        "/api/v1/grade-goals",
         headers={HEADER: token},
         json={
             "course_id": "INT3306",
@@ -51,12 +51,12 @@ def test_create_list_update_and_calculate_manual_goal_flow(api_client):
     goal_id = goal["id"]
     assert goal["target_score"] == pytest.approx(8.0)
 
-    list_resp = api_client.get("/api/v1/grade-planning/grade-goals?course_id=INT3306", headers={HEADER: token})
+    list_resp = api_client.get("/api/v1/grade-goals?course_id=INT3306", headers={HEADER: token})
     assert list_resp.status_code == 200
     assert len(list_resp.get_json()) == 1
 
     patch_resp = api_client.patch(
-        f"/api/v1/grade-planning/grade-goals/{goal_id}",
+        f"/api/v1/grade-goals/{goal_id}",
         headers={HEADER: token},
         json={"target_score": 8.5},
     )
@@ -64,7 +64,7 @@ def test_create_list_update_and_calculate_manual_goal_flow(api_client):
     assert patch_resp.get_json()["target_score"] == pytest.approx(8.5)
 
     calc_resp = api_client.post(
-        f"/api/v1/grade-planning/grade-goals/{goal_id}/calculate",
+        f"/api/v1/grade-goals/{goal_id}/calculate",
         headers={HEADER: token},
         json={
             "components": [
@@ -90,8 +90,8 @@ def test_duplicate_goal_returns_409(api_client):
         "grading_rule": "WEIGHTED_AVERAGE",
         "data_source": "MANUAL",
     }
-    assert api_client.post("/api/v1/grade-planning/grade-goals", headers={HEADER: token}, json=payload).status_code == 201
-    dup = api_client.post("/api/v1/grade-planning/grade-goals", headers={HEADER: token}, json=payload)
+    assert api_client.post("/api/v1/grade-goals", headers={HEADER: token}, json=payload).status_code == 201
+    dup = api_client.post("/api/v1/grade-goals", headers={HEADER: token}, json=payload)
     assert dup.status_code == 409
     assert dup.get_json()["error_code"] == "CONFLICT"
 
@@ -101,7 +101,7 @@ def test_session_b_cannot_access_session_a_goal(api_client):
     token_b = _create_session(api_client)
 
     goal = api_client.post(
-        "/api/v1/grade-planning/grade-goals",
+        "/api/v1/grade-goals",
         headers={HEADER: token_a},
         json={
             "course_id": "INT3306",
@@ -113,9 +113,9 @@ def test_session_b_cannot_access_session_a_goal(api_client):
         },
     ).get_json()
 
-    assert api_client.get("/api/v1/grade-planning/grade-goals", headers={HEADER: token_b}).get_json() == []
+    assert api_client.get("/api/v1/grade-goals", headers={HEADER: token_b}).get_json() == []
     assert api_client.patch(
-        f"/api/v1/grade-planning/grade-goals/{goal['id']}",
+        f"/api/v1/grade-goals/{goal['id']}",
         headers={HEADER: token_b},
         json={"target_score": 9.0},
     ).status_code == 404
@@ -132,22 +132,22 @@ def test_portal_consent_lifecycle_for_grade_goals(api_client):
         "data_source": "PORTAL",
     }
 
-    assert api_client.post("/api/v1/grade-planning/grade-goals", headers={HEADER: token}, json=portal_payload).status_code == 403
+    assert api_client.post("/api/v1/grade-goals", headers={HEADER: token}, json=portal_payload).status_code == 403
 
     _grant_grade_consent(api_client, token, ["INT3306"], is_granted=True)
-    create_resp = api_client.post("/api/v1/grade-planning/grade-goals", headers={HEADER: token}, json=portal_payload)
+    create_resp = api_client.post("/api/v1/grade-goals", headers={HEADER: token}, json=portal_payload)
     assert create_resp.status_code == 201
     goal_id = create_resp.get_json()["id"]
 
     _grant_grade_consent(api_client, token, ["INT3306"], is_granted=False)
-    assert api_client.get("/api/v1/grade-planning/grade-goals", headers={HEADER: token}).get_json() == []
+    assert api_client.get("/api/v1/grade-goals", headers={HEADER: token}).get_json() == []
     assert api_client.patch(
-        f"/api/v1/grade-planning/grade-goals/{goal_id}",
+        f"/api/v1/grade-goals/{goal_id}",
         headers={HEADER: token},
         json={"target_score": 7.5},
     ).status_code == 403
     assert api_client.post(
-        f"/api/v1/grade-planning/grade-goals/{goal_id}/calculate",
+        f"/api/v1/grade-goals/{goal_id}/calculate",
         headers={HEADER: token},
         json={
             "components": [
@@ -160,7 +160,7 @@ def test_portal_consent_lifecycle_for_grade_goals(api_client):
 def test_calculate_validation_errors(api_client):
     token = _create_session(api_client)
     goal_id = api_client.post(
-        "/api/v1/grade-planning/grade-goals",
+        "/api/v1/grade-goals",
         headers={HEADER: token},
         json={
             "course_id": "INT3306",
@@ -173,7 +173,7 @@ def test_calculate_validation_errors(api_client):
     ).get_json()["id"]
 
     bad_weights = api_client.post(
-        f"/api/v1/grade-planning/grade-goals/{goal_id}/calculate",
+        f"/api/v1/grade-goals/{goal_id}/calculate",
         headers={HEADER: token},
         json={
             "components": [
@@ -185,7 +185,7 @@ def test_calculate_validation_errors(api_client):
     assert bad_weights.get_json()["error_code"] == "INVALID_GRADE_WEIGHTS"
 
     missing_score = api_client.post(
-        f"/api/v1/grade-planning/grade-goals/{goal_id}/calculate",
+        f"/api/v1/grade-goals/{goal_id}/calculate",
         headers={HEADER: token},
         json={
             "components": [
