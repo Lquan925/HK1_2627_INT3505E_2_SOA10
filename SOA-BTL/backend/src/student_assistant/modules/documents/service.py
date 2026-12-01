@@ -1,5 +1,6 @@
 """Authorize, index and retrieve document content."""
 
+from collections.abc import Sequence
 from math import isfinite
 from uuid import uuid4
 
@@ -80,8 +81,10 @@ def embedding_profile():
 
 def embed_texts(texts, model, dimensions):
     vectors = require_dependency("DOCUMENT_AI").embed_texts(texts, model, dimensions)
-    if len(vectors) == len(texts) and all(
-        len(vector) == dimensions
+    if isinstance(vectors, Sequence) and len(vectors) == len(texts) and all(
+        isinstance(vector, Sequence)
+        and not isinstance(vector, (str, bytes, bytearray))
+        and len(vector) == dimensions
         and all(type(value) in {float, int} and abs(value) <= 1e18 and isfinite(value) for value in vector)
         and any(abs(value) >= 1e-18 for value in vector)
         for vector in vectors
