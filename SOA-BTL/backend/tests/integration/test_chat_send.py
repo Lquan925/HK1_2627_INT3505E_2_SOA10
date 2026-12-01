@@ -242,8 +242,12 @@ def test_history_uses_recent_messages_in_order_with_bounded_size(chat_app, conte
     client, path, session_id = setup_send(chat_app)
     owner_id = chat_app.config["CHAT_AUTH"].tokens["token-a"]
     with chat_app.app_context():
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
         for index in range(24):
-            repository.add_message(owner_id, session_id, role="USER", content=f"{index:02d}" + "x" * (content_size - 2))
+            message = repository.add_message(
+                owner_id, session_id, role="USER", content=f"{index:02d}" + "x" * (content_size - 2),
+            )
+            message.created_at = start + timedelta(seconds=index)
         db.session.commit()
     ai = chat_app.config["CHAT_AI"] = AIStub()
     response = client.post(path, json={"content": "Q"}, headers=headers())
