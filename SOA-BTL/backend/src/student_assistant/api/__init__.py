@@ -19,7 +19,7 @@ def register_blueprints(app: Flask) -> None:
         (chat_bp, "/api/v1/chat"),
         (documents_bp, "/api/v1/documents"),
         (quiz_reviews_bp, "/api/v1/quiz-reviews"),
-        (grade_planning_bp, "/api/v1/grade-planning"),
+        (grade_planning_bp, "/api/v1"),
         (comments_bp, "/api/v1/comments"),
         (recommendations_bp, "/api/v1/recommendations"),
     )

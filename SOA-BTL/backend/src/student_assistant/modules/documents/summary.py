@@ -1,5 +1,7 @@
 """Summarize authorized chunks and save provenance in the Chat data model."""
 
+import sqlalchemy as sa
+
 from ...extensions import db
 from . import repository
 from .dependencies import require_dependency
@@ -82,16 +84,20 @@ def summarize_documents(owner_id, ids, course_id, topic, detail_level, session_i
 
     if topic is None:
         chunks = db.session.scalars(repository.active_chunks(documents)).all()
+        total_chunks = len(chunks)
     else:
         ranked, documents = ranked_chunks(owner_id, SUMMARY_PURPOSE, ids, course_id, topic, 24, documents)
         chunks = [row[0] for row in ranked]
+        total_chunks = db.session.scalar(
+            repository.active_chunks(documents).with_only_columns(sa.func.count()).order_by(None)
+        )
     indexed = {doc.id: doc for doc in documents}
     context = select_context(chunks)
     generations = {doc.id: doc.active_index_generation for doc in documents}
     if any(chunk.index_generation != generations[chunk.document_id] for chunk in context):
         raise DocumentError(409, "DOCUMENT_CHANGED", "Tài liệu vừa đổi. Hãy thử lại.")
     used = list(dict.fromkeys(chunk.document_id for chunk in context))
-    partial = len(context) < len(chunks) or len(used) < len(ids) or any(
+    partial = len(context) < total_chunks or len(used) < len(ids) or any(
         doc.is_partial_content for doc in documents
     )
     note = (
