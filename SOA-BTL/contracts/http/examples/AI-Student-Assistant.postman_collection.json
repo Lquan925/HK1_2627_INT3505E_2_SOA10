@@ -1,0 +1,89 @@
+{
+  "info": {
+    "name": "AI Student Assistant - Search va RAG",
+    "description": "Dung cung server, token, course_id va document_id da hoat dong tren Swagger. Khong tao token moi vi quyen demo co the chi cho phep owner hien tai. Search can consent KNOWLEDGE_SEARCH; Chat can consent KNOWLEDGE_QA.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "base_url", "value": "http://localhost:8000/api/v1", "type": "string"},
+    {"key": "session_token", "value": "", "type": "string"},
+    {"key": "course_id", "value": "INT3306", "type": "string"},
+    {"key": "document_id", "value": "", "type": "string"},
+    {"key": "query", "value": "version", "type": "string"},
+    {"key": "question", "value": "Theo tai lieu, noi dung chinh la gi?", "type": "string"},
+    {"key": "chat_session_id", "value": "", "type": "string"}
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {"key": "key", "value": "X-Session-Token", "type": "string"},
+      {"key": "value", "value": "{{session_token}}", "type": "string"},
+      {"key": "in", "value": "header", "type": "string"}
+    ]
+  },
+  "item": [
+    {
+      "name": "1 - Tim doan tai lieu (doi query de thu lai)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/documents/search?query={{query}}&course_id={{course_id}}&document_id={{document_id}}&limit=5",
+          "host": ["{{base_url}}"],
+          "path": ["documents", "search"],
+          "query": [
+            {"key": "query", "value": "{{query}}"},
+            {"key": "course_id", "value": "{{course_id}}"},
+            {"key": "document_id", "value": "{{document_id}}"},
+            {"key": "limit", "value": "5"}
+          ]
+        }
+      },
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+        "pm.test('Search tra HTTP 200', () => pm.response.to.have.status(200));",
+        "if (pm.response.code === 200) { pm.test('Ket qua la danh sach', () => pm.expect(pm.response.json()).to.be.an('array')); }"
+      ]}}]
+    },
+    {
+      "name": "2 - Tao phien Chat theo mon (chay mot lan)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"mode\": \"COURSE_CONTEXT\",\n  \"course_id\": \"{{course_id}}\"\n}", "options": {"raw": {"language": "json"}}},
+        "url": "{{base_url}}/chat/sessions"
+      },
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+        "pm.test('Tao phien tra HTTP 201', () => pm.response.to.have.status(201));",
+        "if (pm.response.code === 201) { const body = pm.response.json(); pm.collectionVariables.set('chat_session_id', body.id); }"
+      ]}}]
+    },
+    {
+      "name": "3 - Hoi AI tu tai lieu (doi content de hoi tiep)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"content\": \"{{question}}\",\n  \"document_ids\": [\"{{document_id}}\"]\n}", "options": {"raw": {"language": "json"}}},
+        "url": "{{base_url}}/chat/sessions/{{chat_session_id}}/messages"
+      },
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+        "pm.test('Hoi dap tra HTTP 200', () => pm.response.to.have.status(200));",
+        "if (pm.response.code === 200) {",
+        "  const body = pm.response.json();",
+        "  pm.test('Ket qua la tin nhan ASSISTANT', () => pm.expect(body.role).to.eql('ASSISTANT'));",
+        "  pm.test('Co trang thai cau tra loi', () => pm.expect(body.answer_status).to.be.oneOf(['ANSWERED', 'INSUFFICIENT_CONTEXT']));",
+        "  if (body.answer_status === 'ANSWERED') { pm.test('Cau tra loi co citation', () => pm.expect(body.citations.length).to.be.above(0)); }",
+        "}"
+      ]}}]
+    },
+    {
+      "name": "4 - Xem lich su da luu",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/chat/sessions/{{chat_session_id}}/messages"
+      },
+      "event": [{"listen": "test", "script": {"type": "text/javascript", "exec": [
+        "pm.test('Lich su tra HTTP 200', () => pm.response.to.have.status(200));",
+        "if (pm.response.code === 200) { pm.test('Lich su la danh sach', () => pm.expect(pm.response.json()).to.be.an('array')); }"
+      ]}}]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "course_id": "SOA",
+  "external_doc_id": "demo-soa-01",
+  "title": "Tài liệu thực hành SOA - Thư viện Sao Mai",
+  "purpose": "KNOWLEDGE_QA",
+  "source_revision": "search-rag-demo-v1",
+  "is_partial_content": false,
+  "sections": [
+    {
+      "location_label": "Mục 1 - Phạm vi và kiến trúc",
+      "text": "PHẠM VI VÀ KIẾN TRÚC\nĐây là tài liệu giả lập dùng để kiểm thử tìm kiếm, hỏi đáp và tóm tắt. Các tên riêng, mã, con số và quy định dưới đây chỉ áp dụng cho ví dụ Thư viện Sao Mai, không phải quy định của UET hay hệ thống thật.\nSOA tổ chức ứng dụng thành các dịch vụ có trách nhiệm rõ ràng và giao tiếp qua hợp đồng. Trong ví dụ Thư viện Sao Mai có bốn dịch vụ: Danh mục quản lý thông tin sách; Mượn trả quản lý phiếu mượn; Thông báo gửi nhắc hạn; Báo cáo tổng hợp số liệu. API Gateway định tuyến request tới dịch vụ phù hợp. Mã dự án minh họa là SAOMAI-27. Tài liệu này không cung cấp địa chỉ triển khai production hoặc tài khoản đăng nhập."
+    },
+    {
+      "location_label": "Mục 2 - REST và tài nguyên",
+      "text": "REST VÀ TÀI NGUYÊN\nTrong ví dụ, REST API biểu diễn sách bằng tài nguyên books và phiếu mượn bằng tài nguyên loans. GET /api/v1/books đọc danh sách sách; GET /api/v1/books/{book_id} đọc một sách; POST /api/v1/loans tạo phiếu mượn; PATCH /api/v1/loans/{loan_id} cập nhật trường được cho phép. Đây là endpoint minh họa trong tài liệu, không phải endpoint của backend AI Student Assistant.\nMột request tạo phiếu hợp lệ trả HTTP 201 cùng ID mới. Không tìm thấy sách trả 404. Dữ liệu mượn không hợp lệ trả 422. Danh sách dùng limit và offset để phân trang, limit mặc định là 10 và tối đa 50. Những con số này là quy ước riêng của API thư viện minh họa."
+    },
+    {
+      "location_label": "Mục 3 - SOAP và hợp đồng",
+      "text": "SOAP VÀ HỢP ĐỒNG DỊCH VỤ\nSOAP là giao thức trao đổi thông điệp có cấu trúc XML. SOAP Envelope gồm Header tùy chọn và Body chứa nội dung thông điệp. WSDL mô tả giao diện và thao tác dịch vụ. Trong ví dụ Thư viện Sao Mai, một hệ thống kế toán cũ trao đổi phí qua SOAP; tên thao tác minh họa là CalculateLibraryFee.\nREST API của thư viện được mô tả bằng OpenAPI, còn giao diện SOAP của kế toán được mô tả bằng WSDL. Nhóm chọn REST cho ứng dụng thư viện mới vì phía gọi đang sử dụng HTTP và JSON; vẫn duy trì adapter SOAP cho kế toán cũ. Không kết luận rằng REST luôn tốt hơn SOAP trong mọi trường hợp."
+    },
+    {
+      "location_label": "Mục 4 - Versioning và tương thích",
+      "text": "VERSIONING VÀ TƯƠNG THÍCH\nVersioning là quản lý các phiên bản hợp đồng API. Trong ví dụ Thư viện Sao Mai, phiên bản được đặt trong URL: /api/v1 và /api/v2. Thêm một trường response tùy chọn được xem là thay đổi tương thích theo quy ước của ví dụ. Đổi tên trường bắt buộc hoặc thay kiểu dữ liệu từ số sang chuỗi là thay đổi phá vỡ tương thích và cần phiên bản mới.\nNhóm hỗ trợ song song v1 và v2 trong 45 ngày kể từ khi công bố v2. Mã thông báo chuyển phiên bản là VER-45. Client được thông báo trước khi ngừng v1. Quản lý phiên bản API khác với source_revision của tài liệu: source_revision ghi nhận lần cập nhật nội dung nguồn, không phải phiên bản API."
+    },
+    {
+      "location_label": "Mục 5 - Sự kiện và xử lý lặp",
+      "text": "SỰ KIỆN VÀ XỬ LÝ LẶP\nSau khi tạo phiếu mượn thành công, dịch vụ Mượn trả phát sự kiện LoanCreated. Dịch vụ Thông báo nhận sự kiện và tạo thông báo xác nhận; dịch vụ Báo cáo nhận sự kiện để tổng hợp số lượt mượn. Mỗi sự kiện có event_id và loan_id.\nTrong ví dụ, hàng đợi có thể giao cùng sự kiện nhiều lần. Consumer dùng event_id để nhận biết và không tạo thông báo trùng; đây là xử lý idempotent. Bản ghi event_id đã xử lý được giữ 7 ngày. Nếu xử lý thất bại, worker thử lại tối đa 3 lần sau lần thử đầu tiên, với thời gian chờ lần lượt 2, 4 và 8 giây. Nếu vẫn thất bại, sự kiện được chuyển sang hàng đợi lỗi để kiểm tra."
+    },
+    {
+      "location_label": "Mục 6 - Xác thực, phân quyền và consent",
+      "text": "XÁC THỰC, PHÂN QUYỀN VÀ CONSENT\nXác thực trả lời ai đang gửi request; phân quyền xác định người đó được phép thao tác trên tài nguyên nào. Trong ví dụ, sinh viên A không được đọc phiếu mượn của sinh viên B dù biết ID phiếu. Thiếu token hoặc token hết hạn trả 401; token hợp lệ nhưng không đủ quyền trả 403.\nConsent là việc người dùng cho phép ứng dụng sử dụng dữ liệu cho mục đích cụ thể, không tự chứng minh quyền truy cập nguồn. Khi thu hồi consent dùng tài liệu cho hỏi đáp, ứng dụng phải chặn các yêu cầu tiếp theo phụ thuộc quyền đó. Không đưa mật khẩu, token phiên hay API key vào tài liệu hoặc prompt gửi cho mô hình AI."
+    },
+    {
+      "location_label": "Mục 7 - Quy tắc mượn và phí minh họa",
+      "text": "QUY TẮC MƯỢN VÀ PHÍ MINH HỌA\nChỉ trong ví dụ Thư viện Sao Mai, mỗi sinh viên được mượn tối đa 4 cuốn cùng lúc, thời hạn mỗi lượt là 14 ngày. Có thể gia hạn một lần thêm 7 ngày nếu sách chưa bị người khác đặt trước. Mã quy tắc mượn là LOAN-14.\nPhí quá hạn minh họa là 2.000 đồng cho mỗi cuốn trong mỗi ngày trễ, tối đa 40.000 đồng cho một cuốn trong một lượt mượn. Ví dụ, trễ 3 ngày với 2 cuốn thì phí là 12.000 đồng. Thời gian gián đoạn hệ thống được xác nhận sẽ được loại khỏi số ngày tính phí. Đây là số liệu giả lập để kiểm tra khả năng lấy dữ kiện và tính toán từ tài liệu, không phải biểu phí của thư viện thật."
+    },
+    {
+      "location_label": "Mục 8 - Quan sát và xử lý sự cố",
+      "text": "QUAN SÁT VÀ XỬ LÝ SỰ CỐ\nTrong ví dụ, mỗi request mang correlation_id để liên kết log giữa Gateway và các dịch vụ. Log ghi thời điểm, tên dịch vụ, correlation_id, trạng thái HTTP và thời gian xử lý; không ghi token hoặc mật khẩu.\nDịch vụ Danh mục có timeout minh họa là 1.500 mili giây. Mục tiêu theo dõi là độ trễ p95 dưới 800 mili giây trong đợt thử tải nội bộ. Nếu p95 vượt 800 mili giây liên tục trong 5 phút, hệ thống tạo cảnh báo PERF-800. Các con số này là ngưỡng mục tiêu trong bài thực hành, không phải kết quả đo đã đạt. Tài liệu không có số liệu lưu lượng production, thời gian triển khai chính thức hoặc tên người phụ trách vận hành."
+    }
+  ]
+}

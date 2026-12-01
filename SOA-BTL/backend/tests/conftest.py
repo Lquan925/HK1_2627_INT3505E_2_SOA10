@@ -74,12 +74,32 @@ def postgres_app():
 
 
 @pytest.fixture
-def api_client(postgres_app):
+def clear_database():
+    """Dọn schema test theo cả khóa ngoại và ràng buộc trigger PostgreSQL."""
+    def clear():
+        # Discard any failed transaction left by a negative test.
+        db.session.remove()
+        try:
+            # This dependency lives in a trigger, so sorted_tables cannot see it.
+            citations = db.metadata.tables["chat_citations"]
+            db.session.execute(citations.delete())
+            for table in reversed(db.metadata.sorted_tables):
+                if table is not citations:
+                    db.session.execute(table.delete())
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+
+    return clear
+
+
+@pytest.fixture
+def api_client(postgres_app, clear_database):
     """Test client của app PostgreSQL; dữ liệu được dọn sau mỗi test."""
     with postgres_app.app_context():
-        yield postgres_app.test_client()
-        db.session.remove()
-        for table in reversed(db.metadata.sorted_tables):
-            db.session.execute(table.delete())
-        db.session.commit()
+        try:
+            yield postgres_app.test_client()
+        finally:
+            clear_database()
 

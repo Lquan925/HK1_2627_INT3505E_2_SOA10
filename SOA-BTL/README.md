@@ -1,5 +1,68 @@
 # AI Student Assistant
 
+## Trạng thái tuần 13 (01/12/2026)
+
+- Đã triển khai backend Auth/Consent, Documents sync/search/chunk, Chat GENERAL và COURSE_CONTEXT RAG, Grade Planning UC08–09.
+- Toàn bộ bộ test với SQLite và PostgreSQL/pgvector: **641 passed, 0 failed, 0 errors, 0 skipped**. Bằng chứng: [JUnit XML](tests/evidence/week13-junit.xml). Provider AI được giả lập trong các test nghiệp vụ; kết quả này không thay thế demo gọi AI thật.
+- Tóm tắt có route và xử lý nhưng còn thiếu adapter `DOCUMENT_CHAT`. Quiz Review, Comment, Recommendation và Extension chưa có luồng nghiệp vụ chạy hoàn chỉnh. Portal thật chưa tích hợp.
+- [Phân công triển khai hiện tại](docs/modules.md) và [backlog](docs/backlog.md) ghi rõ phạm vi còn lại.
+
+### Chạy demo Swagger với dữ liệu mẫu
+
+1. Chạy PostgreSQL và backend theo hướng dẫn Docker bên dưới. Nếu Swagger mở được nhưng mọi API trả HTML 404, build lại backend: `docker compose up --build -d backend`.
+2. Chạy migration: `docker compose exec backend python -m flask --app wsgi:app db upgrade`.
+3. Tại `http://localhost:8000/docs/`, gọi `POST /client-sessions`. Lấy `client_session_id` và `session_token` trong **Server response 201**, không lấy Example Value.
+4. Cài backend Python theo [hướng dẫn backend](backend/README.md). Cấu hình `backend/.env` để kết nối cùng database với Docker, dùng cổng PostgreSQL được publish trên máy (không nhầm cổng nội bộ 5432), và provider AI hợp lệ. Không commit file `.env`.
+5. Mở PowerShell tại `backend/`, thay giá trị bên dưới bằng UUID phiên thật rồi chạy từng dòng:
+
+```powershell
+$env:DEMO_OWNER_ID = "<client_session_id dạng UUID>"
+$env:OLLAMA_CONTEXT_LENGTH = "16384"
+.\.venv\Scripts\python.exe demo_server.py
+```
+
+Biến context chỉ áp dụng khi dùng Ollama; context lớn hơn có thể tăng RAM và độ trễ. Giữ terminal mở, truy cập `http://127.0.0.1:8001/docs/`, Authorize bằng **session_token của cùng phiên**, không thêm `Bearer`.
+
+Demo server giới hạn một owner, môn `SOA`, nguồn `demo-soa-01`; đây là bộ quyền mẫu, không xác minh Portal thật. Không dùng cấu hình demo để triển khai production.
+
+6. Gọi `PUT /consents` với body sau. Lặp lại cho purpose `KNOWLEDGE_SEARCH` để thử tìm kiếm:
+
+```json
+{
+  "data_category": "COURSE_DOCUMENTS",
+  "purpose": "KNOWLEDGE_QA",
+  "is_granted": true,
+  "scope": {"type": "SELECTED_COURSES", "course_ids": ["SOA"]}
+}
+```
+
+7. Gọi `POST /documents/sync`, chọn `application/json`, dán toàn bộ [JSON mẫu 8 mục](docs/demo-data/soa-search-rag.sync.json). Response 200/201 phải có `index_status=INDEXED`; giữ UUID `id` tài liệu. [Bản TXT](docs/demo-data/soa-search-rag.txt) dùng để đọc nội dung. Đồng bộ lại cùng mã nguồn cập nhật tài liệu demo cũ.
+8. Search: `GET /documents/search`, điền `query=versioning`, `course_id=SOA`, `document_id=<UUID tài liệu>`, `limit=3`; bỏ trống `document_ids`. Đổi query thành `quá hạn` rồi Execute lại. Search trả đoạn nguồn và điểm liên quan, không sinh câu trả lời mới.
+9. Tạo chat: `POST /chat/sessions` với `{"mode":"COURSE_CONTEXT","course_id":"SOA"}`. Dùng `id` chat trả về làm `session_id` cho `POST /chat/sessions/{session_id}/messages`:
+
+```json
+{
+  "content": "Theo tài liệu, thư viện hỗ trợ song song v1 và v2 bao nhiêu ngày?",
+  "document_ids": ["<UUID tài liệu>"]
+}
+```
+
+Kỳ vọng trả lời 45 ngày, có citation Mục 4. Có thể hỏi tiếp phí trễ 3 ngày với 2 cuốn (12.000 đồng, Mục 7), rồi GET lịch sử để kiểm tra USER/ASSISTANT và citation đã lưu. Hỏi tên người vận hành production để kiểm tra mô hình thông báo thiếu thông tin.
+
+10. Đổi consent `KNOWLEDGE_QA` thành `is_granted=false`, gọi lại lịch sử có dùng tài liệu hoặc gửi câu hỏi dùng tài liệu: kỳ vọng 403. Cấp lại để tiếp tục demo. Token hết hạn/thu hồi trả 401. Không chụp token/API key vào bằng chứng nộp bài.
+
+Nếu gặp `OLLAMA_CONTEXT_TOO_LARGE`, tạo chat mới để giảm lịch sử hoặc điều chỉnh context rồi khởi động lại demo server. Nếu timeout, kiểm tra model/phần cứng; không bấm Execute nhiều request cùng lúc.
+
+### Chạy lại bộ test
+
+```powershell
+docker compose -f compose.yaml -f compose.database-tests.yaml run --build --rm tests
+```
+
+Các test dùng schema PostgreSQL riêng rồi tự dọn, không xóa bảng ứng dụng. Khi không cấu hình `TEST_DATABASE_URL` hoặc `TEST_DB_*`, các ca PostgreSQL sẽ SKIP. Trong lần kiểm tra đầy đủ ngày 01/12/2026, fixture cleanup đã được sửa để xóa citation trước liên kết nguồn; test RAG dựng generation/chunk hợp lệ thay vì vi phạm trigger database.
+
+Collection dùng thử: [Postman Search/RAG](contracts/http/examples/AI-Student-Assistant.postman_collection.json). Điền `base_url=http://127.0.0.1:8001/api/v1`, `course_id=SOA`, token và document ID tại máy; không lưu token thật vào Git.
+
 Khung Chrome Extension và backend Flask theo [tài liệu SOA](https://docs.google.com/document/d/1RdrPaiqRVWgo-E0XVKrm6I3uy3kMsrF4lWUEg6vdPHw/edit).
 
 ## Cấu trúc module
