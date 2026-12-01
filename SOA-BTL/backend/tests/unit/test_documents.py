@@ -2,11 +2,13 @@
 
 from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 from werkzeug.datastructures import FileStorage
 
+from student_assistant.modules.documents import service, summary
 from student_assistant.modules.documents.errors import DocumentError
 from student_assistant.modules.documents.extraction import extract_upload
 from student_assistant.modules.documents.schemas import document_scope, sync_sections
@@ -38,6 +40,17 @@ def test_search_requires_an_explicit_document_scope():
         document_scope(None, None)
 
     assert (error.value.status, error.value.code) == (422, "DOCUMENT_SCOPE_REQUIRED")
+
+
+@pytest.mark.parametrize("vectors", [None, [None], [b"abc"]])
+def test_invalid_embedding_shape_returns_document_error(monkeypatch, vectors):
+    adapter = SimpleNamespace(embed_texts=Mock(return_value=vectors))
+    monkeypatch.setattr(service, "require_dependency", lambda name: adapter)
+
+    with pytest.raises(DocumentError) as error:
+        service.embed_texts(["SOA"], "embedding-model", 3)
+
+    assert (error.value.status, error.value.code) == (503, "DOCUMENT_EMBEDDING_INVALID")
 
 
 def test_txt_upload_decodes_vietnamese():
@@ -98,3 +111,34 @@ def test_citation_rejects_unknown_chunk_or_invented_quote(citation_source, inval
         build_citations(response, [chunk], documents)
 
     assert error.value.code == "DOCUMENT_SUMMARY_INVALID"
+
+
+@pytest.mark.parametrize(("total_chunks", "partial"), [(24, False), (30, True)])
+def test_topic_summary_reports_coverage_beyond_ranked_chunks(monkeypatch, total_chunks, partial):
+    document = SimpleNamespace(
+        id=uuid4(), course_id="SOA", index_status="INDEXED", active_index_generation=uuid4(),
+        title="Bài giảng SOA", source_revision="v1", is_partial_content=False,
+    )
+    chunks = [SimpleNamespace(
+        id=uuid4(), document_id=document.id, index_generation=document.active_index_generation,
+        content="SOA tổ chức hệ thống theo các dịch vụ.", location_label=f"Slide {index + 1}",
+    ) for index in range(24)]
+    chat = SimpleNamespace(save_summary=Mock(return_value=(uuid4(), uuid4())))
+    ai = SimpleNamespace(summarize_excerpts=Mock(return_value={
+        "summary": "Tổng quan SOA",
+        "citations": [{"chunk_id": str(chunks[0].id), "quote": "các dịch vụ"}],
+    }))
+    adapters = {"DOCUMENT_CHAT": chat, "DOCUMENT_AI": ai}
+    session = Mock()
+    session.scalar.return_value = total_chunks
+    monkeypatch.setattr(summary, "db", SimpleNamespace(session=session))
+    monkeypatch.setattr(summary, "scoped_documents", Mock(return_value=[document]))
+    monkeypatch.setattr(summary, "ranked_chunks", Mock(return_value=([(chunk,) for chunk in chunks], [document])))
+    monkeypatch.setattr(summary, "require_dependency", adapters.__getitem__)
+
+    result = summary.summarize_documents(uuid4(), [document.id], document.course_id, "SOA", "SHORT", None)
+
+    assert result["is_partial_content"] is partial
+    assert ("chưa được bao phủ" in result["coverage_note"]) is partial
+    assert chat.save_summary.call_args.kwargs["is_partial_content"] is partial
+    assert len(ai.summarize_excerpts.call_args.args[0]) == 24
