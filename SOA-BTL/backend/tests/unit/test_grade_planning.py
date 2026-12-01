@@ -222,3 +222,20 @@ def test_parse_calculate_grade_rejects_empty_components():
         parse_calculate_grade({"components": []})
     assert exc_info.value.status_code == 400
     assert exc_info.value.error_code == "BAD_REQUEST"
+
+
+def test_grade_planning_routes_match_openapi():
+    from student_assistant import create_app
+
+    app = create_app({"TESTING": True})
+    routes = {
+        (rule.rule, tuple(sorted(m for m in rule.methods if m not in {"HEAD", "OPTIONS"})))
+        for rule in app.url_map.iter_rules()
+        if rule.endpoint.startswith("grade_planning.")
+    }
+    assert routes == {
+        ("/api/v1/grade-goals", ("GET",)),
+        ("/api/v1/grade-goals", ("POST",)),
+        ("/api/v1/grade-goals/<goal_id>", ("PATCH",)),
+        ("/api/v1/grade-goals/<goal_id>/calculate", ("POST",)),
+    }
