@@ -2,9 +2,9 @@
 
 Nguồn: phần kiến trúc và yêu cầu từng module trong [tài liệu SOA](https://docs.google.com/document/d/1RdrPaiqRVWgo-E0XVKrm6I3uy3kMsrF4lWUEg6vdPHw/edit).
 
-Backend Flask là một ứng dụng phân tầng, gồm sáu module nghiệp vụ. Mỗi module có API, service và repository liên quan để một thành viên có thể nhận trọn luồng. Các service hiện là file khung, chưa có xử lý nghiệp vụ.
+Backend Flask là một ứng dụng phân tầng. Auth, Documents, Chat/RAG và Grade Planning đã có API/service/repository. Quiz Review, Comment và Recommendation vẫn là khung module.
 
-Tầng dữ liệu đã có 18 model theo ERD, migration `0001_initial` và seed phát triển. Cần chạy migration trên PostgreSQL để tạo bảng. Các bảng phiên/consent và ràng buộc database chưa thay thế xác thực/phân quyền ở API; các route, repository, AI client và Extension vẫn cần triển khai.
+Tầng dữ liệu có 18 model theo ERD, migration `0001_initial` và seed phát triển. API đã dùng token phiên, kiểm tra owner và consent; database bổ sung ràng buộc và trigger. AI client đã tích hợp, Extension và xác minh quyền Portal thật còn thiếu. Demo dùng bộ quyền giới hạn trong `backend/demo_server.py`.
 
 ```mermaid
 flowchart LR
@@ -52,6 +52,6 @@ flowchart LR
 4. Với tài liệu: trích xuất → chia đoạn → embedding → lưu metadata/vector. Với RAG: embedding truy vấn → tìm đoạn theo quyền/môn → LLM → câu trả lời kèm nguồn.
 5. Với điểm: dùng mục tiêu, thang điểm và trọng số thực tế để tính; LLM không thay phép tính.
 
-Không lấy mật khẩu/token phiên Portal, không tự sửa điểm hoặc gửi comment. Thu hồi quyền phải chặn lần đọc tiếp theo và ngừng tác vụ phụ thuộc quyền đó. Xác thực, validation, consent enforcement và truy vấn theo quyền vẫn cần triển khai; cấu trúc thư mục chưa cung cấp các cơ chế này.
+Không lấy mật khẩu/token phiên Portal, không tự sửa điểm hoặc gửi comment. Các module đã triển khai kiểm tra xác thực, validation, owner và consent. Thu hồi quyền chặn lần đọc hoặc thao tác phụ thuộc quyền tiếp theo. Consent không thay thế quyền Portal; runtime cần verifier riêng. Tóm tắt còn thiếu adapter lưu lịch sử `DOCUMENT_CHAT`.
 
 Xem [database và migration](database.md), [bảng chia việc](modules.md) và [ánh xạ use case](use-cases.md).

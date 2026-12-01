@@ -121,6 +121,17 @@ def send(client, path, ids, **kwargs):
                        headers=kwargs.pop("headers", headers()), **kwargs)
 
 
+def reindex_document(document):
+    """Publish a complete new generation, as a real resync would do."""
+    generation = uuid4()
+    db.session.add(DocumentChunk(
+        document_id=document.id, index_generation=generation, source_revision=document.source_revision,
+        chunk_index=0, content="SOA gồm các dịch vụ. Nội dung đã đồng bộ lại.",
+        embedding=[1, 0], embedding_model="test-model",
+    ))
+    document.active_index_generation = generation
+
+
 def counts(app):
     with app.app_context():
         return tuple(db.session.scalar(sa.select(sa.func.count()).select_from(model))
@@ -194,7 +205,10 @@ def test_requires_current_compatible_index(rag_setup, state):
         if state == "pending":
             doc.index_status = "PENDING"
         elif state == "old-generation":
-            doc.active_index_generation = uuid4()
+            # Old chunks may remain during reindexing, but cannot be published
+            # as INDEXED without a complete active generation.
+            doc.index_status = "PENDING"
+            doc.active_index_generation = None
         else:
             # Replace chunks instead of mutating immutable PostgreSQL fields.
             db.session.execute(sa.delete(DocumentChunk).where(DocumentChunk.document_id == doc.id))
@@ -251,7 +265,7 @@ def test_changes_while_awaiting_provider_prevent_saving(rag_setup, stage, mutati
         elif mutation == "access":
             db.session.get(DocumentAccess, ids[0]).access_status = "DENIED"
         elif mutation == "generation":
-            doc.active_index_generation = uuid4()
+            reindex_document(doc)
         elif mutation == "revision":
             doc.source_revision = "v2"
         else:
@@ -329,8 +343,10 @@ def test_inactive_incompatible_and_unselected_chunks_never_reach_llm(rag_setup):
         doc = db.session.get(Document, ids[0])
         for index, generation, model, vector in (
             (1, uuid4(), "test-model", [1, 0]),
-            (2, doc.active_index_generation, "other", [1, 0]),
-            (3, doc.active_index_generation, "test-model", [1, 0, 0]),
+            # Different profiles belong to separate historical generations;
+            # PostgreSQL correctly rejects mixed profiles within one generation.
+            (2, uuid4(), "other", [1, 0]),
+            (3, uuid4(), "test-model", [1, 0, 0]),
         ):
             db.session.add(DocumentChunk(document_id=doc.id, index_generation=generation, chunk_index=index,
                                          content="Nội dung không được sử dụng", embedding_model=model, embedding=vector))
@@ -380,7 +396,7 @@ def test_context_preserves_whole_chunks_within_character_budget(rag_setup):
     app, client, path, _, _, ids = rag_setup
     with app.app_context():
         doc = db.session.get(Document, ids[0])
-        db.session.execute(sa.delete(DocumentChunk).where(DocumentChunk.document_id.in_(ids)))
+        db.session.execute(sa.delete(DocumentChunk).where(DocumentChunk.document_id == doc.id))
         for index in range(8):
             db.session.add(DocumentChunk(document_id=doc.id, index_generation=doc.active_index_generation,
                                          chunk_index=index, content="SOA " * 1000, embedding=[1, 0],

@@ -1,6 +1,6 @@
 # Hợp đồng HTTP
 
-Quy ước cho API REST; đặc tả chính đặt tại [OpenAPI dạng module](../../backend/openapi/openapi_modular/openapi_modular/openapi.yaml). Xem [hướng dẫn bundle/lint và thay đổi contract](../../backend/openapi/openapi_modular/openapi_modular/README.md). Chưa có endpoint được triển khai.
+Quy ước cho API REST; đặc tả chính đặt tại [OpenAPI dạng module](../../backend/openapi/openapi_modular/openapi_modular/openapi.yaml). Xem [hướng dẫn bundle/lint và thay đổi contract](../../backend/openapi/openapi_modular/openapi_modular/README.md). Auth/Consent, Documents sync/search/chunk, Chat và Grade Planning đã triển khai; các endpoint khác cần xem trạng thái trong README gốc.
 
 Các nhóm API cần thiết theo kiến trúc:
 

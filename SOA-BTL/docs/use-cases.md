@@ -13,4 +13,4 @@
 | UC09 | Dự tính điểm cần đạt | `features/grade-planning` | Grade Planning tính theo công thức, thang điểm, trọng số |
 | UC10 | Gợi ý cải thiện học tập | `features/recommendations` | `modules/recommendations/api.py`, `modules/recommendations/service.py`; quiz và tài liệu |
 
-Đây là vị trí triển khai dự kiến; các API/service hiện chưa có nghiệp vụ. UC04 cần hai module thống nhất định dạng đoạn tài liệu, nguồn và bộ lọc quyền/môn học.
+Trạng thái 01/12/2026: backend UC02, UC03, UC04, UC08 và UC09 đã có nghiệp vụ và kiểm thử. UC05 có route/logic nhưng thiếu `DOCUMENT_CHAT`. UC01, UC06, UC07 và UC10 chưa có luồng chạy hoàn chỉnh. Extension và Portal thật còn thiếu; xem hướng dẫn demo và bằng chứng test trong README gốc.
