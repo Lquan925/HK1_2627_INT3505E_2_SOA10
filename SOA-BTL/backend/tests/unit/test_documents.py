@@ -28,6 +28,35 @@ def test_chunking_keeps_overlap_and_source_labels():
     ]
 
 
+def test_chunking_keeps_paragraphs_whole_when_they_fit():
+    first = "Khái niệm SOA\n" + "Dịch vụ độc lập " * 32 + "trong cùng hệ thống."
+    second = "Giao tiếp\n" + "Mỗi dịch vụ công bố giao diện " * 19 + "cho bên sử dụng."
+    content = f"{first}\r\n  \r\n{second}"
+
+    assert split_sections([(content, "Trang 1")]) == [(first, "Trang 1"), (second, "Trang 1")]
+
+
+def test_chunking_overlaps_a_complete_sentence_in_a_long_paragraph():
+    first = "Mỗi dịch vụ quản lý " + "dữ liệu của mình, " * 29 + "theo chính sách riêng."
+    shared = "Ví dụ: “Dịch vụ đăng ký quản lý hồ sơ.”"
+    last = "Những dịch vụ khác " + "truy cập hồ sơ qua giao diện, " * 18 + "theo hợp đồng."
+    content = f"{first} {shared} {last}"
+
+    assert split_sections([(content, "Trang 2")]) == [
+        (f"{first} {shared}", "Trang 2"),
+        (f"{shared} {last}", "Trang 2"),
+    ]
+
+
+def test_chunking_preserves_words_in_a_sentence_longer_than_a_chunk():
+    words = [f"dịch_vụ_{index:03d}" for index in range(230)]
+    chunks = split_sections([(" ".join(words), "Trang 3")])
+
+    assert len(chunks) > 1
+    assert all(len(text) <= CHUNK_SIZE for text, _ in chunks)
+    assert list(dict.fromkeys(word for text, _ in chunks for word in text.split())) == words
+
+
 def test_sync_rejects_both_text_and_sections():
     with pytest.raises(DocumentError) as error:
         sync_sections({"raw_text": "REST", "sections": [{"text": "SOAP"}]})
