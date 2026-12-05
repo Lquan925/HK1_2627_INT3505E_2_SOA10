@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UET StudyMate</title><link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script></head>
+<body>
+<div class="app" id="app">
+  <header class="header"><div class="brand-mark" aria-hidden="true">UET</div><div class="brand"><h1>StudyMate</h1><p>Trợ lý học tập · Đại học Công nghệ</p></div><button type="button" data-action="history" aria-label="Lịch sử hội thoại">Lịch sử</button><button type="button" data-action="new">Chat mới</button></header>
+  <section class="context" aria-label="Ngữ cảnh học tập"><strong id="course-label">Chưa đọc trang Portal</strong><div class="row between"><span class="muted small" id="page-label">Tự động đọc khi mở trang môn học trên Portal.</span><button class="text-button" data-action="read" type="button">Đọc trang</button></div></section>
+  <nav class="nav"><label class="sr-only" for="feature">Chức năng</label><select id="feature"><option value="chat">Hỏi đáp</option><option value="documents">Tài liệu & nguồn</option><option value="summary">Tóm tắt</option><option value="quiz">Review quiz</option><option value="grades">Mục tiêu điểm</option><option value="revision">Gợi ý ôn tập</option><option value="settings">Cài đặt kết nối</option></select><span class="connection" id="connection" role="status">Chưa kết nối</span></nav>
+  <div id="notice" class="notice" role="status" hidden></div><div id="error" class="error" role="alert" hidden></div>
+  <main id="view" aria-label="Hỏi đáp"></main>
+  <footer id="chat-footer"><form id="chat-form"><label class="sr-only" for="question">Câu hỏi của bạn</label><textarea id="question" maxlength="4000" rows="2" placeholder="Nhập câu hỏi…"></textarea><div class="row"><button type="button" class="text-button" data-action="documents" id="source-button">Chọn nguồn</button><span id="character-count" class="muted small">0/4000</span><button type="submit" class="primary send" id="send" disabled>Gửi</button></div></form><p class="muted small footer-note">Câu trả lời AI cần được đối chiếu với nguồn.</p></footer>
+</div>
+<dialog id="modal" aria-labelledby="modal-title"><div class="row between"><h2 id="modal-title"></h2><button type="button" data-action="close">Đóng</button></div><div id="modal-body"></div></dialog>
+<div class="sr-only" id="announce" aria-live="polite"></div>
+</body></html>

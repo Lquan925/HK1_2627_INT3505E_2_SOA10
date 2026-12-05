@@ -27,6 +27,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .modules.auth import models as auth_models  # noqa: F401
     from .modules.chat.auth import ChatAuthAdapter
     from .modules.chat import models as chat_models  # noqa: F401
+    from .modules.chat.summary_adapter import DocumentChatAdapter
     from .modules.documents import models as document_models  # noqa: F401
     from .modules.documents.auth import DocumentAuthAdapter
     from .modules.documents.ai import DocumentAIAdapter
@@ -39,6 +40,15 @@ def create_app(config: dict | None = None) -> Flask:
     app.config.setdefault("CHAT_AUTH", ChatAuthAdapter())
     app.config.setdefault("DOCUMENT_AUTH", DocumentAuthAdapter())
     app.config.setdefault("DOCUMENT_AI", DocumentAIAdapter())
+    app.config.setdefault("DOCUMENT_CHAT", DocumentChatAdapter())
+    if app.config.get("LOCAL_DEMO_ENABLED") and "PORTAL_ACCESS" not in app.config:
+        from .integrations.local_demo import LocalDemoPortalAccess
+
+        app.config["PORTAL_ACCESS"] = LocalDemoPortalAccess(
+            app.config["LOCAL_DEMO_OWNER_ID"],
+            [course.strip() for course in app.config["LOCAL_DEMO_COURSE_IDS"].split(",") if course.strip()],
+        )
+        app.logger.warning("Local demo: manual single-owner Portal grants enabled; not school-verified.")
 
     migrate.init_app(app, db, directory="migrations")
     register_error_handlers(app)
