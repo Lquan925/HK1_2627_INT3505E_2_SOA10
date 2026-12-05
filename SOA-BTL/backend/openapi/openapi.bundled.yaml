@@ -1,0 +1,2507 @@
+openapi: 3.0.3
+info:
+  title: AI Student Assistant API
+  version: 2.0.0
+  description: REST API cho AI Student Assistant trên Chrome Extension. Extension
+    truy xuất dữ liệu Portal theo yêu cầu, quyền truy cập và consent UC02; không thu
+    thập thông tin đăng nhập hoặc sửa dữ liệu Portal. Backend dùng token phiên ẩn
+    danh, kiểm tra quyền sở hữu và consent. Token không xác minh quyền Portal; Extension
+    kiểm tra lại quyền nguồn trước khi sử dụng. UC01 xử lý tại Extension; UC07 và
+    UC09 giữ nguyên nghiệp vụ. Chat GENERAL không cần dữ liệu Portal. Khi đổi tài
+    khoản hoặc logout, thu hồi phiên cũ. Chính sách lưu giữ dữ liệu và xác minh quyền
+    Portal ở production cần được thống nhất.
+servers:
+- url: http://localhost:8000/api/v1
+  description: Backend local (Docker Compose hoặc Flask), phải được khởi động trước
+    khi thử API
+- url: '{baseUrl}/api/v1'
+  description: 'Backend tùy chỉnh: thay baseUrl bằng địa chỉ backend thực tế'
+  variables:
+    baseUrl:
+      default: http://localhost:8000
+tags:
+- name: ClientSessions
+  description: Phiên Extension ẩn danh, không phải tài khoản Portal hay phiên hội
+    thoại.
+- name: Consents
+  description: Quản lý quyền cho phép sử dụng dữ liệu Portal (UC02)
+- name: Documents
+  description: Đồng bộ, tìm kiếm và tóm tắt tài liệu học tập (UC02, UC04, UC05)
+- name: Chat
+  description: Chat thông thường và hỏi đáp kiến thức RAG theo môn (UC03).
+- name: QuizReviews
+  description: Đánh giá tham khảo bài Quiz và gợi ý Comment gửi giảng viên (UC06,
+    UC07)
+- name: GradePlanning
+  description: Thiết lập mục tiêu và dự tính điểm cần đạt (UC08, UC09)
+- name: Recommendations
+  description: Phân tích kết quả học tập và đề xuất nội dung ôn tập (UC10)
+security:
+- sessionAuth: []
+paths:
+  /client-sessions:
+    post:
+      tags:
+      - ClientSessions
+      operationId: createClientSession
+      summary: Khởi tạo phiên sử dụng Extension không cần đăng nhập
+      description: Cấp token phiên ngẫu nhiên có thời hạn, lưu hash tại Backend. Extension
+        lưu token an toàn; không nhận thông tin xác thực Portal. Giới hạn tần suất;
+        hết hạn tạo phiên mới, không khôi phục dữ liệu cũ.
+      security: []
+      responses:
+        '201':
+          description: Tạo phiên thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientSessionResponse'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+  /client-sessions/current:
+    delete:
+      tags:
+      - ClientSessions
+      operationId: revokeClientSession
+      summary: Thu hồi phiên Extension hiện tại
+      description: Thu hồi token và dừng truy xuất. Khi logout hoặc đổi tài khoản,
+        Extension xóa token cục bộ kể cả khi API lỗi. Xóa dữ liệu theo chính sách
+        lưu giữ.
+      responses:
+        '204':
+          description: Phiên đã được thu hồi, không có response body.
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+  /consents:
+    get:
+      tags:
+      - Consents
+      summary: Lấy danh sách trạng thái cấp quyền sử dụng dữ liệu của sinh viên
+      responses:
+        '200':
+          description: Danh sách quyền truy xuất dữ liệu theo từng nhóm
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DataConsent'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: listConsents
+      description: Lấy consent theo phiên, loại dữ liệu và mục đích. Chưa có bản ghi
+        nghĩa là chưa cấp quyền.
+    put:
+      tags:
+      - Consents
+      summary: Cấp quyền, thay đổi hoặc thu hồi quyền sử dụng dữ liệu Portal (UC02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateConsentRequest'
+      responses:
+        '200':
+          description: Cập nhật quyền thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataConsent'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: updateConsent
+      description: Cập nhật consent theo loại dữ liệu, mục đích và phạm vi. Khi thu
+        hồi hoặc thu hẹp, dừng truy xuất và sử dụng cache/lịch sử liên quan; kiểm
+        tra lại trước khi trả hoặc lưu kết quả. Chat GENERAL vẫn hoạt động.
+  /documents/sync:
+    post:
+      tags:
+      - Documents
+      summary: Đồng bộ và lập chỉ mục vector cho tài liệu học tập từ Portal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncDocumentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SyncDocumentFileRequest'
+      responses:
+        '201':
+          description: Chuẩn hóa và lập chỉ mục tài liệu thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentMetadata'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '200':
+          description: Đồng bộ lại tài liệu đã tồn tại thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentMetadata'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: syncDocument
+      description: Đồng bộ tài liệu theo yêu cầu sau UC02. Kiểm tra owner, consent,
+        phạm vi môn và quyền nguồn; upsert theo owner + course_id + external_doc_id.
+        Lập chỉ mục khi nội dung thay đổi; tái sử dụng sau khi kiểm tra lại quyền.
+        Nhận văn bản hoặc file hợp lệ, giới hạn dung lượng; không tự tải URL. Chỉ
+        trả 200/201 khi lập chỉ mục thành công; đánh dấu nội dung thiếu, trả 422 DOCUMENT_UNREADABLE
+        nếu không đọc được.
+  /documents:
+    get:
+      tags:
+      - Documents
+      summary: Lấy danh sách tài liệu sinh viên có quyền truy cập theo môn học
+      parameters:
+      - name: course_id
+        in: query
+        required: false
+        description: Mã môn học (bỏ trống để lấy tất cả môn được phép truy cập)
+        schema:
+          type: string
+          example: INT3306
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Danh sách metadata tài liệu
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentMetadata'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: listDocuments
+      description: Liệt kê tài liệu đã đồng bộ của phiên còn consent. Không đại diện
+        quyền Portal hiện tại; Extension kiểm tra lại nguồn trước khi sử dụng. Phân
+        trang ổn định.
+  /documents/search:
+    get:
+      tags:
+      - Documents
+      summary: Tìm kiếm kiến thức theo từ khóa hoặc ngữ nghĩa trong kho tài liệu (UC04)
+      parameters:
+      - name: query
+        in: query
+        required: true
+        description: Từ khóa, chủ đề hoặc câu hỏi cần tìm kiếm
+        schema:
+          type: string
+          example: Đặc trưng của kiến trúc hướng dịch vụ SOA
+          minLength: 1
+      - name: course_id
+        in: query
+        required: false
+        description: Lọc theo mã môn trong phạm vi document_ids hoặc document_id;
+          bỏ trống để tìm nhiều môn đã được kiểm tra quyền.
+        schema:
+          type: string
+          example: INT3306
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+      - name: document_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+        description: Giới hạn vào một tài liệu được phép; không gửi cùng document_ids.
+      - name: document_ids
+        in: query
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+          description: ID tài liệu đã kiểm tra quyền nguồn. Backend kiểm tra owner,
+            consent và DOCUMENT_ACCESS; ID không chứng minh quyền Portal.
+        description: Phạm vi tài liệu vừa được kiểm tra quyền nguồn. Với tìm kiếm
+          phải cung cấp document_ids hoặc document_id; không tìm toàn bộ cache mặc
+          định.
+      responses:
+        '200':
+          description: Danh sách đoạn nội dung liên quan kèm nguồn tài liệu
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SearchResultItem'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: searchDocuments
+      description: Tìm từ khóa hoặc ngữ nghĩa trong document_id hoặc document_ids
+        đã kiểm tra quyền nguồn (không gửi cả hai). Kiểm tra owner, consent KNOWLEDGE_SEARCH,
+        DOCUMENT_ACCESS và phạm vi môn. Nhóm theo môn/tài liệu; không có kết quả trả
+        200 []; thiếu phạm vi hoặc chỉ mục trả 422. relevance_score là điểm xếp hạng,
+        không phải xác suất.
+  /documents/summarize:
+    post:
+      tags:
+      - Documents
+      summary: Tóm tắt tài liệu, chương hoặc chủ đề học tập (UC05)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SummarizeRequest'
+      responses:
+        '200':
+          description: Bản tóm tắt bám sát nội dung tài liệu nguồn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SummarizeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeoutError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: summarizeDocument
+      description: Tóm tắt một tài liệu hoặc chủ đề từ nhiều tài liệu. Kiểm tra quyền
+        nguồn, owner, consent DOCUMENT_SUMMARY và DOCUMENT_ACCESS. Lưu vào phiên cùng
+        môn hoặc MULTI_COURSE_SUMMARY; tạo phiên nếu thiếu, không dùng GENERAL. Trích
+        dẫn nguồn thật; đánh dấu nội dung thiếu và coverage_note. Không đọc được trả
+        422 DOCUMENT_UNREADABLE.
+  /chat/sessions:
+    get:
+      tags:
+      - Chat
+      summary: Lấy danh sách các phiên hội thoại của sinh viên
+      parameters:
+      - name: course_id
+        in: query
+        required: false
+        schema:
+          type: string
+          example: INT3306
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: mode
+        in: query
+        schema:
+          type: string
+          enum:
+          - GENERAL
+          - COURSE_CONTEXT
+          - MULTI_COURSE_SUMMARY
+      responses:
+        '200':
+          description: Danh sách phiên hội thoại
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatSession'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: listChatSessions
+      description: Liệt kê phiên chat của owner, lọc theo môn hoặc mode và phân trang
+        ổn định.
+    post:
+      tags:
+      - Chat
+      summary: Tạo phiên chat thông thường hoặc chat theo môn học
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateChatSessionRequest'
+      responses:
+        '201':
+          description: Tạo phiên hội thoại thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSession'
+        '413':
+          description: Body lớn hơn 16 KiB (REQUEST_TOO_LARGE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: createChatSession
+      description: GENERAL không cần môn hoặc consent. COURSE_CONTEXT cần course_id
+        được phép; không tự truy xuất tài liệu. Đổi môn dùng phiên khác. MULTI_COURSE_SUMMARY
+        chỉ tạo qua API tóm tắt.
+  /chat/sessions/{session_id}/messages:
+    get:
+      tags:
+      - Chat
+      summary: Lấy lịch sử tin nhắn trong một phiên hội thoại
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Danh sách tin nhắn theo thứ tự thời gian
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: listChatMessages
+      description: Lấy lịch sử của owner theo thời gian, có phân trang. Nếu bất kỳ
+        nguồn nào trong toàn bộ phiên mất quyền sử dụng thì trả 403 cho lịch sử cả
+        phiên, kể cả trang không có citation của nguồn đó. Message SUMMARY trả lại
+        is_partial_content và coverage_note đã lưu cùng bản tóm tắt. GENERAL không
+        cần consent Portal. Factory đã đăng ký CHAT_AUTH thật; xác minh môn/nguồn
+        cần PORTAL_ACCESS, thiếu verifier trả 503 khi luồng cần quyền Portal.
+    post:
+      tags:
+      - Chat
+      summary: Gửi câu hỏi GENERAL hoặc COURSE_CONTEXT với RAG và nhận phản hồi AI
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Tin nhắn ASSISTANT từ LLM, kèm nguồn khi có
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeoutError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '413':
+          description: Body lớn hơn 32 KiB (REQUEST_TOO_LARGE).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: sendChatMessage
+      description: Đã triển khai GENERAL dùng LLM và tối đa 20 tin nhắn gần nhất (24000
+        ký tự), không nhận document_ids hoặc trích dẫn Portal. Body tối đa 32 KiB,
+        content tối đa 4000 ký tự; không nhận query. Lưu USER/ASSISTANT trong cùng
+        transaction sau khi kiểm tra lại phiên; AI lỗi không lưu tin nhắn dở dang.
+        Hội thoại thay đổi trong lúc chờ AI trả 409 CHAT_HISTORY_CHANGED để client
+        gửi lại. COURSE_CONTEXT bắt buộc document_ids (thiếu trả 422 CHAT_DOCUMENT_SCOPE_REQUIRED);
+        kiểm tra owner, môn, quyền Portal hiện hành, consent KNOWLEDGE_QA và DocumentAccess=ALLOWED
+        trước khi gọi embedding. Tìm tối đa 24 chunk thuộc chỉ mục hiện hành, cùng
+        model/số chiều, bằng cosine similarity dương; ngữ cảnh tài liệu tối đa 24000
+        ký tự. Thiếu chỉ mục tương thích trả 422 DOCUMENT_NOT_INDEXED. Không có chunk
+        phù hợp trả 200 INSUFFICIENT_CONTEXT và không gọi LLM. Khi có chunk, LLM chỉ
+        dùng excerpts hiện tại, citation phải có ID thật và quote nguyên văn. COURSE_CONTEXT
+        không dùng kiến thức ngoài nguồn. Ghi mọi tài liệu đã gửi cho LLM, kể cả không
+        xuất hiện trong citation, cùng snapshot revision/tiêu đề/vị trí. Kiểm tra
+        lại quyền sau mỗi lần gọi AI; nguồn thay đổi trong lúc xử lý trả 409 DOCUMENT_CHANGED.
+        USER answer_status=null. MULTI_COURSE_SUMMARY trả 409; AI lỗi trả 503/504.
+        Cần cấu hình LLM, embedding và PORTAL_ACCESS; Chat không phụ thuộc adapter
+        DOCUMENT_AUTH hoặc DOCUMENT_AI.
+  /quiz-reviews:
+    post:
+      tags:
+      - QuizReviews
+      summary: Yêu cầu AI đánh giá tham khảo bài Quiz đã chấm (UC06)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuizReviewRequest'
+      responses:
+        '201':
+          description: Kết quả phân tích từng câu hỏi và đối chiếu với điểm chính
+            thức
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizReviewResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeoutError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: createQuizReview
+      description: Đánh giá quiz đã chấm (GRADED) sau kiểm tra quyền xem lại và consent
+        QUIZ_REVIEW theo nguồn. Kiểm tra câu hỏi duy nhất, điểm và thang điểm. Trắc
+        nghiệm dùng đáp án/quy tắc chấm; tự luận dùng rubric. Thiếu tiêu chí chỉ phản
+        hồi định tính có căn cứ, điểm AI và chênh lệch để null. Chỉ tính tổng khi
+        đủ câu; không so sánh khác thang điểm. Thiếu căn cứ trả 422. Phân biệt nguồn
+        MANUAL; không sửa điểm chính thức.
+  /quiz-reviews/{review_id}:
+    get:
+      tags:
+      - QuizReviews
+      summary: Xem lại chi tiết một lượt AI đánh giá Quiz đã lưu
+      parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Chi tiết kết quả đánh giá tham khảo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizReviewResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: getQuizReview
+      description: Lấy kết quả đánh giá của owner còn consent QUIZ_REVIEW.
+  /quiz-reviews/{review_id}/comment-suggestions:
+    post:
+      tags:
+      - QuizReviews
+      summary: Tạo gợi ý nội dung Comment lịch sự để sinh viên tự gửi giảng viên (UC07
+        - Stateless)
+      operationId: createCommentSuggestion
+      description: Chỉ sử dụng review của phiên hiện tại. Kiểm tra consent COMMENT_SUGGESTION
+        cho QUIZ_SUBMISSIONS và cho GRADE_BOOK nếu dùng điểm từ grade book. Kiểm tra
+        lại consent trước khi trả gợi ý. Kết quả được sinh tức thời. Trả 422 nếu question_numbers
+        chứa số câu không thuộc review.
+      parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentSuggestionRequest'
+      responses:
+        '200':
+          description: Nội dung comment gợi ý được sinh tức thời (không lưu DB)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentSuggestionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeoutError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+  /grade-goals:
+    get:
+      tags:
+      - GradePlanning
+      summary: Lấy danh sách mục tiêu điểm số đã thiết lập
+      parameters:
+      - name: course_id
+        in: query
+        required: false
+        schema:
+          type: string
+          example: INT3306
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Danh sách mục tiêu điểm số
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GradeGoalResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: listGradeGoals
+      description: Liệt kê mục tiêu điểm của owner, phân trang ổn định. Mục tiêu có
+        data_source=PORTAL chỉ được trả khi còn consent GRADE_BOOK/GRADE_PLANNING
+        đúng môn; loại mục tiêu đã mất consent khỏi danh sách.
+    post:
+      tags:
+      - GradePlanning
+      summary: Thiết lập mục tiêu điểm số cho môn học hoặc nhóm bài quiz (UC08)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGradeGoalRequest'
+      responses:
+        '201':
+          description: Lưu mục tiêu điểm số thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeGoalResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: createGradeGoal
+      description: Tạo mục tiêu theo môn hoặc nhóm quiz. QUIZ_AVERAGE cần nhóm xác
+        định; COURSE_FINAL không dùng quiz_group_id. Chỉ hỗ trợ grading_rule=WEIGHTED_AVERAGE;
+        quy tắc khác trả 422 UNSUPPORTED_GRADING_RULE. Trả 422 nếu thiếu dữ liệu nghiệp
+        vụ, phạm vi không hợp lệ hoặc target_score vượt max_scale. Trả 409 khi trùng
+        mục tiêu. data_source ghi nguồn thang điểm và quy tắc của mục tiêu, được lưu
+        cùng mục tiêu. PORTAL cần consent GRADE_BOOK/GRADE_PLANNING đúng môn trước
+        khi đọc, lưu hoặc trả dữ liệu; thiếu quyền trả 403. MANUAL không cần consent
+        Portal, không được dùng để gắn lại nhãn dữ liệu đã lấy từ Portal.
+  /grade-goals/{goal_id}:
+    patch:
+      tags:
+      - GradePlanning
+      summary: Cập nhật mức điểm mục tiêu đã thiết lập (UC08 - Luồng A1)
+      parameters:
+      - name: goal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGradeGoalRequest'
+      responses:
+        '200':
+          description: Cập nhật mục tiêu điểm thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeGoalResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+      operationId: updateGradeGoal
+      description: Cập nhật điểm mục tiêu của owner trong thang điểm đã lưu; không
+        đổi phạm vi hoặc công thức. Không đổi data_source; mục tiêu PORTAL cần consent
+        GRADE_BOOK/GRADE_PLANNING đúng môn, thiếu quyền trả 403. Trả 422 nếu target_score
+        vượt max_scale đã lưu.
+  /grade-goals/{goal_id}/calculate:
+    post:
+      tags:
+      - GradePlanning
+      summary: Dự tính mức điểm cần đạt ở các bài quiz còn lại (UC09 - Stateless)
+      operationId: calculateGrade
+      description: Chỉ dùng mục tiêu thuộc phiên hiện tại và công thức WEIGHTED_AVERAGE
+        đã lưu; tính theo công thức trong GradeCalculationResponse, không dùng LLM.
+        Chấp nhận các thành phần trộn PORTAL và MANUAL. Nếu mục tiêu hoặc bất kỳ thành
+        phần nào có data_source=PORTAL, cần consent GRADE_BOOK/GRADE_PLANNING đúng
+        môn của mục tiêu trước khi xử lý và kiểm tra lại trước khi trả kết quả; thiếu
+        hoặc đã thu hồi quyền trả 403. Nguồn dữ liệu do Extension khai báo và giữ
+        nguyên; MANUAL không chứng minh quyền với dữ liệu Portal. Tổng weight_percent
+        phải bằng 100, sai trả 422 INVALID_GRADE_WEIGHTS; không tự chuẩn hóa trọng
+        số. Trả 422 INSUFFICIENT_GRADE_DATA nếu bài đã hoàn thành thiếu điểm; điểm
+        ngoài thang trả 422 INVALID_GRADE_SCORE. Bài chưa hoàn thành chỉ nhận earned_score
+        bị bỏ trống hoặc null, nếu gửi điểm trả 422 INVALID_GRADE_SCORE. Quy tắc chưa
+        hỗ trợ trả 422 UNSUPPORTED_GRADING_RULE. Payload sai kiểu hoặc thiếu trường
+        bắt buộc vô điều kiện trả 400; thiếu/null earned_score khi is_completed=true
+        là lỗi nghiệp vụ 422 INSUFFICIENT_GRADE_DATA. Không lưu danh sách điểm hoặc
+        kết quả tính vào DB.
+      parameters:
+      - name: goal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalculateGradeRequest'
+      responses:
+        '200':
+          description: Kết quả dự tính điểm số và đánh giá tính khả thi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeCalculationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+  /learning-analyses:
+    post:
+      tags:
+      - Recommendations
+      summary: Phân tích kết quả học tập và đề xuất chủ đề ưu tiên ôn tập (UC10)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLearningAnalysisRequest'
+      responses:
+        '201':
+          description: Kết quả phân tích điểm yếu theo chủ đề và gợi ý ôn tập
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningAnalysisResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntityError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '504':
+          $ref: '#/components/responses/GatewayTimeoutError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: createLearningAnalysis
+      description: Phân tích dữ liệu chi tiết theo môn sau consent LEARNING_ANALYSIS
+        phù hợp nguồn. Có thể dùng evidence đã lưu còn quyền; không suy luận từ điểm
+        tổng. Kiểm tra điểm và phạm vi; đối chiếu document_ids đã kiểm tra quyền nguồn,
+        owner, consent và DOCUMENT_ACCESS nếu có. Tách observed_evidence và ai_inference;
+        không tạo nguồn giả. Thiếu căn cứ trả 422; đủ một phần đánh dấu has_sufficient_data=false
+        và data_limitations. Chuyển UC03 cần consent KNOWLEDGE_QA riêng.
+  /learning-analyses/{analysis_id}:
+    get:
+      tags:
+      - Recommendations
+      summary: Xem lại kết quả phân tích và gợi ý học tập đã tạo
+      parameters:
+      - name: analysis_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Chi tiết gợi ý cải thiện học tập
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningAnalysisResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+      operationId: getLearningAnalysis
+      description: Lấy phân tích của owner còn consent LEARNING_ANALYSIS; loại nội
+        dung mất quyền sử dụng.
+  /documents/{document_id}/chunks/{chunk_id}:
+    get:
+      tags:
+      - Documents
+      operationId: getDocumentChunk
+      summary: Xem chi tiết kết quả tìm kiếm (UC04)
+      description: Xem chunk thuộc tài liệu sau kiểm tra quyền nguồn, owner, consent
+        KNOWLEDGE_SEARCH và DOCUMENT_ACCESS.
+      parameters:
+      - name: document_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: chunk_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Chi tiết đoạn tài liệu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentChunkDetail'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+components:
+  securitySchemes:
+    sessionAuth:
+      type: apiKey
+      in: header
+      name: X-Session-Token
+      description: Opaque token ngẫu nhiên do Backend cấp. Chỉ truyền qua HTTPS ngoài
+        môi trường local; không ghi log token, không truyền trong URL. Không phải
+        token Portal hoặc JWT.
+  responses:
+    UnauthorizedError:
+      description: Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Không đủ consent theo mục đích/phạm vi hoặc không có quyền với
+        tài nguyên. Không tiết lộ dữ liệu của phiên khác.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadRequestError:
+      description: Dữ liệu đầu vào sai định dạng hoặc vi phạm điều kiện ràng buộc
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Không tìm thấy tài nguyên yêu cầu
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntityError:
+      description: Dữ liệu đúng cấu trúc nhưng thiếu hoặc không hợp lệ về nghiệp vụ
+        (DOCUMENT_SCOPE_REQUIRED, DOCUMENT_NOT_INDEXED, DOCUMENT_UNREADABLE, INSUFFICIENT_LEARNING_DATA,
+        INSUFFICIENT_GRADE_DATA, INVALID_GRADE_WEIGHTS, INVALID_GRADE_SCORE hoặc UNSUPPORTED_GRADING_RULE).
+        Với tính điểm, thiếu/null earned_score của bài đã hoàn thành cũng là lỗi nghiệp
+        vụ 422 dù được thể hiện bằng ràng buộc có điều kiện trong schema.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    GatewayTimeoutError:
+      description: Dịch vụ AI bên ngoài phản hồi chậm hoặc vượt quá thời gian chờ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ConflictError:
+      description: Xung đột tài nguyên hoặc trạng thái hiện tại
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailableError:
+      description: Dịch vụ phụ thuộc tạm thời không khả dụng
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimitError:
+      description: Vượt giới hạn tạo phiên hoặc gửi yêu cầu; có thể thử lại sau.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+      headers:
+        Retry-After:
+          description: Số giây chờ nếu server cung cấp.
+          schema:
+            type: integer
+            minimum: 0
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - error_code
+      - message
+      properties:
+        error_code:
+          type: string
+          example: INSUFFICIENT_GRADE_DATA
+        message:
+          type: string
+          example: Thiếu trọng số hoặc điểm của các bài quiz thành phần để thực hiện
+            dự tính.
+        details:
+          type: object
+          nullable: true
+          description: Thông tin bổ sung, ví dụ missing_fields, invalid_fields hoặc
+            scope; không chứa token hay dữ liệu riêng tư không cần thiết.
+    DataConsent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        data_category:
+          type: string
+          enum:
+          - COURSE_DOCUMENTS
+          - QUIZ_SUBMISSIONS
+          - GRADE_BOOK
+          example: COURSE_DOCUMENTS
+        is_granted:
+          type: boolean
+          example: true
+        updated_at:
+          type: string
+          format: date-time
+        purpose:
+          $ref: '#/components/schemas/ConsentPurpose'
+        scope:
+          $ref: '#/components/schemas/ConsentScope'
+      required:
+      - id
+      - data_category
+      - is_granted
+      - updated_at
+      - purpose
+      - scope
+      description: Bản ghi quyết định đã lưu theo owner, data_category, purpose. Không
+        có bản ghi tương ứng nghĩa là chưa cấp quyền.
+    UpdateConsentRequest:
+      type: object
+      required:
+      - data_category
+      - is_granted
+      - purpose
+      - scope
+      properties:
+        data_category:
+          type: string
+          enum:
+          - COURSE_DOCUMENTS
+          - QUIZ_SUBMISSIONS
+          - GRADE_BOOK
+          example: COURSE_DOCUMENTS
+        is_granted:
+          type: boolean
+          example: true
+        purpose:
+          $ref: '#/components/schemas/ConsentPurpose'
+        scope:
+          $ref: '#/components/schemas/ConsentScope'
+      description: 'Cập nhật toàn bộ phạm vi cho cặp data_category + purpose. is_granted=false
+        thu hồi cả cặp; muốn thu hẹp phạm vi, gửi is_granted=true với danh sách môn
+        mới. Backend kiểm tra purpose phù hợp category: COURSE_DOCUMENTS cho KNOWLEDGE_QA/KNOWLEDGE_SEARCH/DOCUMENT_SUMMARY/LEARNING_ANALYSIS;
+        QUIZ_SUBMISSIONS cho QUIZ_REVIEW/COMMENT_SUGGESTION/LEARNING_ANALYSIS; GRADE_BOOK
+        cho GRADE_PLANNING/LEARNING_ANALYSIS (và QUIZ_REVIEW/COMMENT_SUGGESTION nếu
+        dùng dữ liệu điểm từ grade book).'
+      example:
+        data_category: COURSE_DOCUMENTS
+        purpose: KNOWLEDGE_QA
+        is_granted: true
+        scope:
+          type: SELECTED_COURSES
+          course_ids:
+          - INT3306
+    SyncDocumentRequest:
+      type: object
+      required:
+      - course_id
+      - external_doc_id
+      - title
+      - purpose
+      properties:
+        course_id:
+          type: string
+          example: INT3306
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        external_doc_id:
+          type: string
+          example: portal_doc_1024
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_document_id. Không phải
+            UUID nội bộ.
+        title:
+          type: string
+          example: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+          minLength: 1
+        raw_text:
+          type: string
+          example: Nội dung văn bản đã trích xuất từ tài liệu...
+          minLength: 1
+          description: Văn bản Extension đã trích xuất từ tài liệu được phép; không
+            chứa HTML script hoặc thông tin xác thực.
+        is_partial_content:
+          type: boolean
+          default: false
+        source_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL nguồn đã loại thông tin nhạy cảm; chỉ tham chiếu, Backend
+            không tự tải.
+        purpose:
+          type: string
+          enum:
+          - KNOWLEDGE_QA
+          - KNOWLEDGE_SEARCH
+          - DOCUMENT_SUMMARY
+          - LEARNING_ANALYSIS
+        source_revision:
+          type: string
+          nullable: true
+          description: Phiên bản/ETag/hash nội dung nếu Portal cung cấp; không dùng
+            làm bằng chứng quyền truy cập.
+        sections:
+          type: array
+          items:
+            type: object
+            properties:
+              text:
+                type: string
+                minLength: 1
+              location_label:
+                type: string
+                nullable: true
+                description: Trang/slide/chương nếu xác định được.
+            required:
+            - text
+          minItems: 1
+          description: Tùy chọn thay cho raw_text; giữ vị trí nguồn để tạo citation.
+      oneOf:
+      - required:
+        - raw_text
+      - required:
+        - sections
+      example:
+        course_id: INT3306
+        external_doc_id: portal_doc_1024
+        title: Bài giảng RESTful API
+        purpose: KNOWLEDGE_QA
+        sections:
+        - text: REST là phong cách kiến trúc phần mềm.
+          location_label: Slide 3
+    DocumentMetadata:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        external_doc_id:
+          type: string
+          example: portal_doc_1024
+          description: Mã tham chiếu Portal; ánh xạ portal_document_id. Không phải
+            UUID nội bộ.
+        title:
+          type: string
+          example: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - INDEXED
+          - FAILED
+          example: INDEXED
+        created_at:
+          type: string
+          format: date-time
+        is_partial_content:
+          type: boolean
+        source_url:
+          type: string
+          format: uri
+          nullable: true
+        source_revision:
+          type: string
+          nullable: true
+      required:
+      - id
+      - course_id
+      - external_doc_id
+      - title
+      - index_status
+      - created_at
+      - is_partial_content
+      - source_url
+      - source_revision
+    SearchResultItem:
+      type: object
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+        document_id:
+          type: string
+          format: uuid
+        document_title:
+          type: string
+          example: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+        course_id:
+          type: string
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        snippet:
+          type: string
+          example: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless...
+        location_label:
+          type: string
+          nullable: true
+          example: Trang 12
+        relevance_score:
+          type: number
+          format: float
+          example: 0.91
+        source_url:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - chunk_id
+      - document_id
+      - document_title
+      - course_id
+      - snippet
+      - location_label
+      - relevance_score
+      - source_url
+    SummarizeRequest:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+          description: Tóm tắt một tài liệu, không gửi cùng document_ids.
+        course_id:
+          type: string
+          nullable: true
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        topic:
+          type: string
+          description: Chỉ định chương hoặc chủ đề cần tóm tắt (có thể tổng hợp từ
+            nhiều tài liệu)
+          example: Nguyên tắc thiết kế Stateless
+          minLength: 1
+        detail_level:
+          type: string
+          enum:
+          - SHORT
+          - DETAILED
+          default: SHORT
+        session_id:
+          type: string
+          format: uuid
+          nullable: true
+        document_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+          description: ID tài liệu đã kiểm tra quyền nguồn. Backend kiểm tra owner,
+            consent và DOCUMENT_ACCESS; ID không chứng minh quyền Portal.
+      oneOf:
+      - required:
+        - document_id
+        not:
+          required:
+          - document_ids
+          properties:
+            document_ids:
+              type: array
+              items:
+                type: string
+                format: uuid
+      - required:
+        - topic
+        - document_ids
+        not:
+          required:
+          - document_id
+          properties:
+            document_id:
+              type: string
+              format: uuid
+      example:
+        topic: Stateless
+        document_ids:
+        - 550e8400-e29b-41d4-a716-446655440000
+        detail_level: SHORT
+    SummarizeResponse:
+      type: object
+      description: Lưu summary thành content của message ASSISTANT/SUMMARY; lưu citations,
+        is_partial_content và coverage_note cùng message. API lịch sử trả lại các
+        giá trị này để UI giữ cảnh báo thiếu nội dung khi mở lại hội thoại.
+      properties:
+        summary:
+          type: string
+        is_partial_content:
+          type: boolean
+          description: Đánh dấu true nếu chỉ trích xuất được một phần tài liệu (UC05
+            - Luồng E2)
+          example: false
+        sources:
+          type: array
+          items:
+            type: string
+          example:
+          - Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+        session_id:
+          type: string
+          format: uuid
+        message_id:
+          type: string
+          format: uuid
+        coverage_note:
+          type: string
+          minLength: 1
+          description: Phạm vi nội dung đã tóm tắt và phần còn thiếu nếu có; luôn
+            lưu cùng message SUMMARY.
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCitation'
+      required:
+      - summary
+      - is_partial_content
+      - sources
+      - session_id
+      - message_id
+      - coverage_note
+      - citations
+    CreateChatSessionRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - mode
+      properties:
+        course_id:
+          type: string
+          example: INT3306
+          minLength: 1
+          maxLength: 255
+          description: Mã môn Portal; bắt buộc không rỗng với COURSE_CONTEXT; bỏ trống
+            hoặc null với GENERAL.
+          nullable: true
+        course_name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 255
+          example: Kiến trúc hướng dịch vụ
+        mode:
+          type: string
+          enum:
+          - GENERAL
+          - COURSE_CONTEXT
+      description: GENERAL không dùng dữ liệu Portal. COURSE_CONTEXT chỉ chọn môn;
+        quyền tài liệu được kiểm tra khi thực hiện RAG. Backend kiểm tra mode/course_id/course_name
+        nhất quán.
+      oneOf:
+      - required:
+        - mode
+        properties:
+          mode:
+            type: string
+            enum:
+            - GENERAL
+          course_id:
+            type: string
+            nullable: true
+            not:
+              type: string
+          course_name:
+            type: string
+            nullable: true
+            not:
+              type: string
+      - required:
+        - mode
+        - course_id
+        properties:
+          mode:
+            type: string
+            enum:
+            - COURSE_CONTEXT
+          course_id:
+            type: string
+            minLength: 1
+      example:
+        mode: GENERAL
+    ChatSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          nullable: true
+          example: INT3306
+          description: Mã môn Portal với COURSE_CONTEXT; null với GENERAL và MULTI_COURSE_SUMMARY.
+        course_name:
+          type: string
+          nullable: true
+          description: Tên môn nếu COURSE_CONTEXT và có thông tin; null với GENERAL
+            hoặc MULTI_COURSE_SUMMARY.
+        created_at:
+          type: string
+          format: date-time
+        mode:
+          type: string
+          enum:
+          - GENERAL
+          - COURSE_CONTEXT
+          - MULTI_COURSE_SUMMARY
+      required:
+      - id
+      - course_id
+      - course_name
+      - created_at
+      - mode
+    SendMessageRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - content
+      properties:
+        content:
+          type: string
+          example: Sự khác biệt chính giữa REST và SOAP là gì?
+          minLength: 1
+          maxLength: 4000
+        document_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          description: ID tài liệu đã kiểm tra quyền nguồn. Backend kiểm tra owner,
+            consent và DOCUMENT_ACCESS; ID không chứng minh quyền Portal. Bắt buộc
+            trong COURSE_CONTEXT; không gửi trong GENERAL.
+      example:
+        content: REST và SOAP khác nhau như thế nào?
+    ChatCitation:
+      type: object
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+        document_title:
+          type: string
+          example: Bài giảng Tuần 2 - Web Services.pdf
+        quoted_snippet:
+          type: string
+        location_label:
+          type: string
+          nullable: true
+          example: Slide 18
+        document_id:
+          type: string
+          format: uuid
+      required:
+      - chunk_id
+      - document_title
+      - quoted_snippet
+      - location_label
+      - document_id
+    ChatMessageResponse:
+      type: object
+      description: Message SUMMARY lưu và trả lại nguyên is_partial_content và coverage_note
+        từ kết quả tóm tắt, kể cả khi lấy lịch sử.
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - USER
+          - ASSISTANT
+          example: ASSISTANT
+        content:
+          type: string
+        has_external_knowledge:
+          type: boolean
+          description: True nếu phản hồi có kiến thức LLM ngoài tài liệu. Với GENERAL,
+            câu trả lời không được coi là dữ liệu Portal; citations=[]. Với USER,
+            false và citations=[].
+          example: false
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCitation'
+        created_at:
+          type: string
+          format: date-time
+        answer_status:
+          type: string
+          nullable: true
+          anyOf:
+          - type: string
+            enum:
+            - ANSWERED
+            - INSUFFICIENT_CONTEXT
+          - type: string
+            nullable: true
+            not:
+              type: string
+        message_type:
+          type: string
+          enum:
+          - CHAT
+          - SUMMARY
+        external_knowledge_note:
+          type: string
+          nullable: true
+          description: Nêu phần kiến thức ngoài nguồn; null nếu không có. GENERAL
+            ghi rõ không dựa trên tài liệu Portal.
+        is_partial_content:
+          type: boolean
+          description: Với SUMMARY, giữ giá trị từ SummarizeResponse; với CHAT luôn
+            false.
+        coverage_note:
+          type: string
+          nullable: true
+          description: Với SUMMARY, giữ ghi chú phạm vi từ SummarizeResponse; với
+            CHAT luôn null.
+      required:
+      - id
+      - role
+      - content
+      - has_external_knowledge
+      - citations
+      - created_at
+      - answer_status
+      - message_type
+      - external_knowledge_note
+      - is_partial_content
+      - coverage_note
+      oneOf:
+      - required:
+        - message_type
+        properties:
+          message_type:
+            type: string
+            enum:
+            - CHAT
+          is_partial_content:
+            type: boolean
+            enum:
+            - false
+          coverage_note:
+            type: string
+            nullable: true
+            enum:
+            - null
+      - required:
+        - message_type
+        properties:
+          message_type:
+            type: string
+            enum:
+            - SUMMARY
+          role:
+            type: string
+            enum:
+            - ASSISTANT
+          coverage_note:
+            type: string
+            minLength: 1
+    QuizItemInput:
+      type: object
+      required:
+      - question_number
+      - question_type
+      - question_text
+      - student_answer
+      - official_points
+      - max_points
+      properties:
+        question_number:
+          type: integer
+          example: 4
+          minimum: 1
+        question_type:
+          type: string
+          enum:
+          - MULTIPLE_CHOICE
+          - ESSAY
+          example: ESSAY
+        question_text:
+          type: string
+          example: Trình bày vai trò của API Gateway trong kiến trúc Microservices.
+          minLength: 1
+        student_answer:
+          type: string
+          example: API Gateway là điểm vào duy nhất giúp định tuyến request và xác
+            thực người dùng.
+          description: Chuỗi rỗng nếu sinh viên bỏ trống câu hỏi; không suy đoán câu
+            trả lời.
+        correct_answer_or_rubric:
+          type: string
+          nullable: true
+          example: 'Nêu được 3 ý: Single entry point/Routing (0.5đ), Authentication/Rate
+            limiting (0.5đ).'
+        official_points:
+          type: number
+          example: 0.5
+          minimum: 0
+        max_points:
+          type: number
+          example: 1.0
+          minimum: 0
+          exclusiveMinimum: true
+    CreateQuizReviewRequest:
+      type: object
+      required:
+      - course_id
+      - external_quiz_id
+      - quiz_title
+      - items
+      - quiz_status
+      - is_complete_attempt
+      properties:
+        course_id:
+          type: string
+          example: INT3306
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        external_quiz_id:
+          type: string
+          example: quiz_midterm_01
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_quiz_id. Không phải UUID
+            nội bộ.
+        quiz_title:
+          type: string
+          example: Bài kiểm tra giữa kỳ 1
+          minLength: 1
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/QuizItemInput'
+        portal_attempt_id:
+          type: string
+          nullable: true
+        quiz_status:
+          type: string
+          enum:
+          - GRADED
+          description: Quiz đã hoàn thành và có kết quả chấm công bố; Extension kiểm
+            tra trạng thái thực tế từ Portal.
+        data_source:
+          type: string
+          enum:
+          - PORTAL
+          - MANUAL
+          default: PORTAL
+          description: MANUAL chỉ khi chức năng hỗ trợ và người dùng cung cấp hợp
+            lệ, không xác nhận điểm chính thức.
+        is_complete_attempt:
+          type: boolean
+          description: True nếu toàn bộ câu hỏi và điểm thành phần của lượt làm được
+            cung cấp.
+        portal_official_score:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Điểm tổng chính thức hiển thị trên Portal nếu có; có thể dùng
+            thang khác điểm thô từng câu.
+        portal_max_score:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+    QuizReviewItemResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        question_number:
+          type: integer
+          example: 4
+        official_points:
+          type: number
+          example: 0.5
+          minimum: 0
+        ai_estimated_points:
+          type: number
+          nullable: true
+          description: Null nếu thiếu đáp án hoặc rubric để chấm định lượng (UC06
+            - Luồng E2)
+          example: 1.0
+          minimum: 0
+        is_discrepant:
+          type: boolean
+          nullable: true
+          description: Null khi không đủ căn cứ so sánh.
+          example: true
+        explanation:
+          type: string
+          example: Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác thực theo
+            rubric.
+        max_points:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        assessment_limitations:
+          type: string
+          nullable: true
+      required:
+      - id
+      - question_number
+      - official_points
+      - ai_estimated_points
+      - is_discrepant
+      - explanation
+      - max_points
+      - assessment_limitations
+    QuizReviewResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        quiz_title:
+          type: string
+        disclaimer:
+          type: string
+          example: Kết quả đánh giá của AI chỉ mang tính chất tham khảo, không thay
+            thế điểm chính thức của giảng viên.
+        official_total_score:
+          type: number
+          example: 7.5
+          nullable: true
+          description: Tổng điểm thô chính thức từ toàn bộ câu hỏi nếu đủ dữ liệu;
+            null nếu không đầy đủ. Không mặc định bằng điểm tổng đã quy đổi trên Portal.
+        ai_estimated_total_score:
+          type: number
+          nullable: true
+          example: 8.0
+          description: Tổng điểm thô AI nếu đủ căn cứ định lượng cho toàn bộ lượt
+            làm; nếu thiếu thì null.
+        has_complete_rubric:
+          type: boolean
+          example: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizReviewItemResponse'
+        created_at:
+          type: string
+          format: date-time
+        external_quiz_id:
+          type: string
+        portal_attempt_id:
+          type: string
+          nullable: true
+        assessment_status:
+          type: string
+          enum:
+          - COMPLETE
+          - PARTIAL
+          - QUALITATIVE_ONLY
+          description: 'COMPLETE: đầy đủ và chấm định lượng mọi câu; PARTIAL: chỉ
+            một phần câu/điểm đủ căn cứ; QUALITATIVE_ONLY: chỉ có phản hồi định tính.'
+        portal_official_score:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Điểm tổng chính thức hiển thị trên Portal nếu có; có thể dùng
+            thang khác điểm thô từng câu.
+        portal_max_score:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          nullable: true
+        data_source:
+          type: string
+          enum:
+          - PORTAL
+          - MANUAL
+        assessment_limitations:
+          type: string
+          nullable: true
+      required:
+      - id
+      - course_id
+      - quiz_title
+      - disclaimer
+      - official_total_score
+      - ai_estimated_total_score
+      - has_complete_rubric
+      - items
+      - created_at
+      - external_quiz_id
+      - portal_attempt_id
+      - assessment_status
+      - portal_official_score
+      - portal_max_score
+      - data_source
+      - assessment_limitations
+    CommentSuggestionRequest:
+      type: object
+      required:
+      - purpose
+      - tone
+      properties:
+        purpose:
+          type: string
+          enum:
+          - REQUEST_REGRADE
+          - ASK_EXPLANATION
+          example: REQUEST_REGRADE
+        tone:
+          type: string
+          enum:
+          - CONCISE
+          - FORMAL
+          - DETAILED
+          example: FORMAL
+        question_numbers:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Số câu phải thuộc lượt đánh giá được chỉ định bởi review_id.
+          example:
+          - 4
+        student_note:
+          type: string
+          nullable: true
+          example: Em nhờ thầy/cô xem lại giúp em ý xác thực ở câu 4 ạ.
+    CommentSuggestionResponse:
+      type: object
+      required:
+      - suggested_content
+      properties:
+        suggested_content:
+          type: string
+          example: Kính gửi Thầy/Cô, em xin phép nhờ Thầy/Cô xem xét lại giúp em phần
+            chấm điểm Câu 4 trong Bài kiểm tra giữa kỳ 1...
+        note:
+          type: string
+          example: Vui lòng kiểm tra và chỉnh sửa nội dung trước khi tự gửi trên University
+            Portal.
+    CreateGradeGoalRequest:
+      type: object
+      required:
+      - course_id
+      - scope_type
+      - target_score
+      - max_scale
+      - grading_rule
+      - data_source
+      properties:
+        course_id:
+          type: string
+          example: INT3306
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        scope_type:
+          type: string
+          enum:
+          - QUIZ_AVERAGE
+          - COURSE_FINAL
+          example: QUIZ_AVERAGE
+          minLength: 1
+        target_score:
+          type: number
+          minimum: 0
+          example: 8.0
+        max_scale:
+          type: number
+          minimum: 1
+          example: 10.0
+        quiz_group_id:
+          type: string
+          nullable: true
+        grading_rule:
+          $ref: '#/components/schemas/GradingRule'
+        data_source:
+          $ref: '#/components/schemas/GradeDataSource'
+      oneOf:
+      - required:
+        - scope_type
+        - quiz_group_id
+        properties:
+          scope_type:
+            type: string
+            enum:
+            - QUIZ_AVERAGE
+          quiz_group_id:
+            type: string
+            minLength: 1
+      - required:
+        - scope_type
+        properties:
+          scope_type:
+            type: string
+            enum:
+            - COURSE_FINAL
+        not:
+          required:
+          - quiz_group_id
+          properties:
+            quiz_group_id:
+              type: string
+              nullable: true
+      example:
+        course_id: INT3306
+        scope_type: QUIZ_AVERAGE
+        quiz_group_id: quizzes-semester-1
+        target_score: 8
+        max_scale: 10
+        grading_rule: WEIGHTED_AVERAGE
+        data_source: MANUAL
+    UpdateGradeGoalRequest:
+      type: object
+      required:
+      - target_score
+      properties:
+        target_score:
+          type: number
+          minimum: 0
+          example: 8.5
+    GradeGoalResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        scope_type:
+          type: string
+          enum:
+          - QUIZ_AVERAGE
+          - COURSE_FINAL
+        target_score:
+          type: number
+          example: 8.0
+        max_scale:
+          type: number
+          example: 10.0
+        updated_at:
+          type: string
+          format: date-time
+        quiz_group_id:
+          type: string
+          nullable: true
+        grading_rule:
+          $ref: '#/components/schemas/GradingRule'
+        data_source:
+          $ref: '#/components/schemas/GradeDataSource'
+      required:
+      - id
+      - course_id
+      - scope_type
+      - target_score
+      - max_scale
+      - updated_at
+      - grading_rule
+      - quiz_group_id
+      - data_source
+    GradeDataSource:
+      type: string
+      enum:
+      - PORTAL
+      - MANUAL
+      description: PORTAL là dữ liệu lấy từ grade book, cần consent GRADE_BOOK/GRADE_PLANNING
+        cho môn của mục tiêu. MANUAL là dữ liệu người dùng tự nhập, không đọc hoặc
+        tái sử dụng dữ liệu Portal. Đây là khai báo nguồn của Extension, không phải
+        bằng chứng quyền Portal; Extension phải giữ nguồn gốc khi trộn dữ liệu, không
+        đổi dữ liệu Portal đã lưu thành MANUAL để bỏ qua consent.
+    GradingRule:
+      type: string
+      enum:
+      - WEIGHTED_AVERAGE
+      description: 'Chỉ hỗ trợ trung bình có trọng số: điểm mỗi thành phần được chia
+        cho max_score của thành phần, nhân max_scale của mục tiêu, rồi nhân weight_percent/100.
+        Tổng trọng số phải bằng 100. Không hỗ trợ bỏ bài thấp nhất, điểm thưởng hoặc
+        điều kiện điểm liệt; công thức khác trả 422 UNSUPPORTED_GRADING_RULE, không
+        suy diễn hoặc thực thi công thức bằng LLM.'
+    GradeComponentInput:
+      type: object
+      required:
+      - name
+      - weight_percent
+      - max_score
+      - is_completed
+      - data_source
+      properties:
+        name:
+          type: string
+          example: Quiz 1
+        weight_percent:
+          type: number
+          minimum: 0
+          maximum: 100
+          example: 20
+        max_score:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+          example: 10
+        earned_score:
+          type: number
+          nullable: true
+          minimum: 0
+          description: Bắt buộc có điểm khi is_completed là true. Điểm không được
+            vượt max_score.
+          example: 7.0
+        is_completed:
+          type: boolean
+          example: true
+        data_source:
+          $ref: '#/components/schemas/GradeDataSource'
+      oneOf:
+      - required:
+        - is_completed
+        - earned_score
+        properties:
+          is_completed:
+            type: boolean
+            enum:
+            - true
+          earned_score:
+            type: number
+            minimum: 0
+      - required:
+        - is_completed
+        properties:
+          is_completed:
+            type: boolean
+            enum:
+            - false
+          earned_score:
+            type: number
+            nullable: true
+            enum:
+            - null
+    CalculateGradeRequest:
+      type: object
+      required:
+      - components
+      properties:
+        components:
+          type: array
+          minItems: 1
+          description: Toàn bộ thành phần thuộc phạm vi mục tiêu, gồm cả bài đã hoàn
+            thành và chưa làm. Tổng weight_percent phải bằng 100; không tự chia lại
+            trọng số khi thiếu bài. Mỗi thành phần giữ data_source riêng, cho phép
+            trộn PORTAL và MANUAL. earned_score không vượt max_score; bài chưa hoàn
+            thành phải bỏ earned_score hoặc gửi null. Sai tổng trọng số trả 422 INVALID_GRADE_WEIGHTS;
+            điểm ngoài thang trả 422 INVALID_GRADE_SCORE.
+          items:
+            $ref: '#/components/schemas/GradeComponentInput'
+          example:
+          - name: Quiz 1
+            weight_percent: 20
+            max_score: 10
+            earned_score: 7.0
+            is_completed: true
+            data_source: PORTAL
+          - name: Quiz 2
+            weight_percent: 20
+            max_score: 10
+            earned_score: 8.0
+            is_completed: true
+            data_source: PORTAL
+          - name: Quiz 3
+            weight_percent: 20
+            max_score: 10
+            earned_score: 9.0
+            is_completed: true
+            data_source: MANUAL
+          - name: Quiz 4
+            weight_percent: 20
+            max_score: 10
+            earned_score: null
+            is_completed: false
+            data_source: MANUAL
+          - name: Quiz 5
+            weight_percent: 20
+            max_score: 10
+            earned_score: null
+            is_completed: false
+            data_source: MANUAL
+    GradeCalculationResponse:
+      type: object
+      description: Gọi S là max_scale của mục tiêu, C = tổng (earned_score/max_score
+        * S * weight_percent/100) của bài đã hoàn thành và R = tổng (weight_percent/100)
+        của bài chưa hoàn thành. max_possible_final_score = C + S*R; is_feasible =
+        (target_score <= max_possible_final_score). Khi R > 0, required_avg_remaining_score
+        = max(0, (target_score-C)/R), kể cả khi lớn hơn S và mục tiêu không khả thi.
+        Đây là trung bình có trọng số trên thang S, không phải điểm thô của từng bài.
+        Khi R = 0, required_avg_remaining_score = null và so sánh mục tiêu với C.
+        Không làm tròn giá trị trung gian hoặc trước khi xét tính khả thi.
+      required:
+      - goal_id
+      - target_score
+      - is_feasible
+      - required_avg_remaining_score
+      - max_possible_final_score
+      - explanation
+      properties:
+        goal_id:
+          type: string
+          format: uuid
+        target_score:
+          type: number
+          example: 8.0
+        is_feasible:
+          type: boolean
+          example: true
+        required_avg_remaining_score:
+          type: number
+          nullable: true
+          minimum: 0
+          description: Điểm trung bình có trọng số cần đạt trên max_scale của mục
+            tiêu; null nếu không còn trọng số chưa hoàn thành.
+          example: 8.0
+        max_possible_final_score:
+          type: number
+          minimum: 0
+          example: 8.8
+        explanation:
+          type: string
+          example: Bạn cần đạt trung bình 8.0 điểm ở 2 bài quiz còn lại để hoàn thành
+            mục tiêu 8.0.
+    CreateLearningAnalysisRequest:
+      type: object
+      required:
+      - course_id
+      properties:
+        course_id:
+          type: string
+          example: INT3306
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        focus_topic:
+          type: string
+          nullable: true
+          description: Chủ đề cụ thể muốn tập trung phân tích (UC10 - Luồng A1)
+          example: Thiết kế OpenAPI & REST
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningEvidenceItem'
+          minItems: 1
+        document_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          uniqueItems: true
+          description: ID tài liệu đã kiểm tra quyền nguồn. Backend kiểm tra owner,
+            consent và DOCUMENT_ACCESS; ID không chứng minh quyền Portal. Không gửi
+            nếu không có consent COURSE_DOCUMENTS/LEARNING_ANALYSIS hoặc không có
+            tài liệu phù hợp.
+    LearningRecommendationItem:
+      type: object
+      properties:
+        priority_rank:
+          type: integer
+          example: 1
+          minimum: 1
+        topic_id:
+          type: string
+          format: uuid
+        topic_name:
+          type: string
+          example: Nguyên tắc Stateless và HTTP Status Codes
+        weakness_reason:
+          type: string
+          example: Trả lời sai 2/3 câu hỏi liên quan đến mã lỗi 422 và cơ chế xác
+            thực Bearer Token.
+        study_advice:
+          type: string
+          example: Ôn lại cách phân biệt lỗi dữ liệu đầu vào (400/422) với lỗi phân
+            quyền (401/403).
+        related_document_id:
+          type: string
+          format: uuid
+          nullable: true
+        related_document_title:
+          type: string
+          nullable: true
+          example: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+        observed_evidence:
+          type: array
+          items:
+            type: string
+          minItems: 1
+        ai_inference:
+          type: string
+        related_document_note:
+          type: string
+          nullable: true
+      required:
+      - priority_rank
+      - topic_id
+      - topic_name
+      - weakness_reason
+      - study_advice
+      - related_document_id
+      - related_document_title
+      - observed_evidence
+      - ai_inference
+      - related_document_note
+    LearningAnalysisResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        has_sufficient_data:
+          type: boolean
+          description: False nếu chỉ đủ căn cứ cho một phần phạm vi yêu cầu; không
+            có căn cứ để gợi ý thì trả 422 thay vì tạo phân tích.
+          example: true
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/LearningRecommendationItem'
+        created_at:
+          type: string
+          format: date-time
+        focus_topic:
+          type: string
+          nullable: true
+        data_limitations:
+          type: string
+          nullable: true
+      required:
+      - id
+      - course_id
+      - has_sufficient_data
+      - recommendations
+      - created_at
+      - focus_topic
+      - data_limitations
+    DocumentChunkDetail:
+      type: object
+      required:
+      - document_id
+      - chunk_id
+      - content
+      - document_title
+      - location_label
+      - source_url
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        chunk_id:
+          type: string
+          format: uuid
+        content:
+          type: string
+        document_title:
+          type: string
+        location_label:
+          type: string
+          nullable: true
+        source_url:
+          type: string
+          format: uri
+          nullable: true
+    LearningEvidenceItem:
+      type: object
+      required:
+      - external_quiz_id
+      - question_number
+      - question_text
+      - student_answer
+      - official_points
+      - max_points
+      properties:
+        external_quiz_id:
+          type: string
+          minLength: 1
+        question_number:
+          type: integer
+          minimum: 1
+        topic_name:
+          type: string
+          minLength: 1
+        question_text:
+          type: string
+          minLength: 1
+        student_answer:
+          type: string
+        official_points:
+          type: number
+          minimum: 0
+          description: Điểm câu quan sát được từ Portal hoặc do người dùng cung cấp;
+            không dùng điểm tổng quiz để suy luận chủ đề.
+        max_points:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        portal_attempt_id:
+          type: string
+          nullable: true
+        data_source:
+          type: string
+          enum:
+          - PORTAL
+          - MANUAL
+          default: PORTAL
+    ClientSessionResponse:
+      type: object
+      properties:
+        client_session_id:
+          type: string
+          format: uuid
+          description: ID phiên Extension, khác session_id hội thoại.
+        session_token:
+          type: string
+          minLength: 32
+          description: Token ngẫu nhiên không đoán được (ít nhất 128 bit entropy);
+            chỉ trả khi tạo.
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - client_session_id
+      - session_token
+      - expires_at
+    ConsentPurpose:
+      type: string
+      enum:
+      - KNOWLEDGE_QA
+      - KNOWLEDGE_SEARCH
+      - DOCUMENT_SUMMARY
+      - QUIZ_REVIEW
+      - COMMENT_SUGGESTION
+      - GRADE_PLANNING
+      - LEARNING_ANALYSIS
+      description: Mục đích UC03, UC04, UC05, UC06, UC07, UC08–UC09 hoặc UC10 tương
+        ứng.
+    ConsentScope:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - SELECTED_COURSES
+          - ALL_AUTHORIZED_COURSES
+        course_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+          description: Bắt buộc có ít nhất một ID nếu SELECTED_COURSES; nếu ALL_AUTHORIZED_COURSES
+            phải bỏ trống hoặc []. Chỉ là phạm vi consent, không cấp quyền Portal.
+      required:
+      - type
+      oneOf:
+      - required:
+        - type
+        - course_ids
+        properties:
+          type:
+            type: string
+            enum:
+            - SELECTED_COURSES
+          course_ids:
+            type: array
+            minItems: 1
+            items:
+              type: string
+              minLength: 1
+      - required:
+        - type
+        properties:
+          type:
+            type: string
+            enum:
+            - ALL_AUTHORIZED_COURSES
+          course_ids:
+            type: array
+            maxItems: 0
+            items:
+              type: string
+    SyncDocumentFileRequest:
+      type: object
+      properties:
+        course_id:
+          type: string
+          example: INT3306
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        external_doc_id:
+          type: string
+          example: portal_doc_1024
+          minLength: 1
+          description: Mã tham chiếu Portal; ánh xạ portal_document_id. Không phải
+            UUID nội bộ.
+        title:
+          type: string
+          example: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+          minLength: 1
+        source_url:
+          type: string
+          format: uri
+          nullable: true
+          description: URL nguồn đã loại thông tin nhạy cảm; chỉ tham chiếu, Backend
+            không tự tải.
+        purpose:
+          type: string
+          enum:
+          - KNOWLEDGE_QA
+          - KNOWLEDGE_SEARCH
+          - DOCUMENT_SUMMARY
+          - LEARNING_ANALYSIS
+        source_revision:
+          type: string
+          nullable: true
+          description: Phiên bản/ETag/hash nội dung nếu Portal cung cấp; không dùng
+            làm bằng chứng quyền truy cập.
+        file:
+          type: string
+          format: binary
+          description: File tài liệu được Extension lấy từ module Portal hợp lệ; Backend
+            trích xuất nội dung. Không gửi URL để Backend tự tải.
+      required:
+      - course_id
+      - external_doc_id
+      - title
+      - purpose
+      - file

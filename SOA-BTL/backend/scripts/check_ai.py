@@ -18,7 +18,7 @@ sys.path.insert(0, str(BACKEND_DIR / "src"))
 
 from student_assistant.config import get_config  # noqa: E402
 from student_assistant.integrations.embeddings import (  # noqa: E402
-    EmbeddingClient, EmbeddingError, MODEL_DIMENSIONS,
+    EmbeddingClient, EmbeddingError, GEMINI_MODEL_DIMENSIONS, MODEL_DIMENSIONS,
 )
 from student_assistant.integrations.llm import LLMClient, LLMError, valid_text  # noqa: E402
 
@@ -32,7 +32,7 @@ EXCERPTS = [{
 
 def emit(value):
     """Never emit credentials, including if accidentally repeated by an adapter."""
-    secrets = [os.getenv(name, "").strip() for name in ("LLM_API_KEY", "EMBEDDING_API_KEY")]
+    secrets = [os.getenv(name, "").strip() for name in ("LLM_API_KEY", "EMBEDDING_API_KEY", "GEMINI_API_KEY")]
 
     def redact(item):
         if isinstance(item, str):
@@ -53,20 +53,26 @@ def emit(value):
 def readiness(config, *, llm, embedding):
     errors = []
     if llm:
-        if config.get("LLM_PROVIDER") not in ("openai", "ollama"):
-            errors.append("LLM_PROVIDER phải là openai hoặc ollama.")
+        if config.get("LLM_PROVIDER") not in ("openai", "ollama", "gemini"):
+            errors.append("LLM_PROVIDER phải là openai, ollama hoặc gemini.")
         key = config.get("LLM_API_KEY", "")
-        if config.get("LLM_PROVIDER") == "openai" and (not valid_text(key, 4096) or any(not 33 <= ord(char) <= 126 for char in key.strip())):
-            errors.append("LLM_API_KEY chưa được cấu hình hợp lệ.")
-        if not valid_text(config.get("LLM_MODEL"), 200):
+        if config.get("LLM_PROVIDER") in ("openai", "gemini") and (not valid_text(key, 4096) or any(not 33 <= ord(char) <= 126 for char in key.strip())):
+            errors.append("LLM_API_KEY chưa hợp lệ; Gemini có thể dùng GEMINI_API_KEY.")
+        model = config.get("LLM_MODEL")
+        if (not valid_text(model, 200) or (config.get("LLM_PROVIDER") == "gemini"
+                and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}", model) is None)):
             errors.append("LLM_MODEL chưa được cấu hình hợp lệ.")
     if embedding:
-        if config.get("EMBEDDING_PROVIDER") not in ("openai", "ollama"):
-            errors.append("EMBEDDING_PROVIDER phải là openai hoặc ollama.")
-        if config.get("EMBEDDING_PROVIDER") == "openai" and not valid_text(config.get("EMBEDDING_API_KEY"), 4096):
-            errors.append("EMBEDDING_API_KEY chưa được cấu hình hợp lệ.")
+        provider = config.get("EMBEDDING_PROVIDER")
+        if provider not in ("openai", "ollama", "gemini"):
+            errors.append("EMBEDDING_PROVIDER phải là openai, ollama hoặc gemini.")
+        key = config.get("EMBEDDING_API_KEY", "")
+        if provider in ("openai", "gemini") and (not valid_text(key, 4096)
+                or any(not 33 <= ord(char) <= 126 for char in key.strip())):
+            errors.append("EMBEDDING_API_KEY chưa hợp lệ; Gemini có thể dùng GEMINI_API_KEY.")
         model, dimensions = config.get("EMBEDDING_MODEL"), config.get("EMBEDDING_DIMENSIONS")
-        maximum = 16000 if config.get("EMBEDDING_PROVIDER") == "ollama" else MODEL_DIMENSIONS.get(model, 0)
+        supported = GEMINI_MODEL_DIMENSIONS if provider == "gemini" else MODEL_DIMENSIONS
+        maximum = 16000 if provider == "ollama" else supported.get(model, 0)
         if (not valid_text(model, 200) or type(dimensions) is not int or not 1 <= dimensions <= maximum):
             errors.append("EMBEDDING_MODEL hoặc EMBEDDING_DIMENSIONS không được client hỗ trợ.")
     if config.get("AI_REQUEST_TIMEOUT_SECONDS", 0) <= 0:

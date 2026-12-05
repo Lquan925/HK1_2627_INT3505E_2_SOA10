@@ -106,3 +106,49 @@ def test_output_is_valid_redacted_json_on_windows_cp1252(configured, monkeypatch
     rendered = buffer.getvalue().decode("cp1252")
     assert json.loads(rendered) == {"message": "Chưa cấu hình AI 🙂 <redacted>"}
     assert "test-secret-key-12345" not in rendered
+
+
+def configure_gemini(monkeypatch):
+    for name, value in {
+        "GEMINI_API_KEY": "test-gemini-secret-12345",
+        "LLM_PROVIDER": "gemini", "LLM_API_KEY": "", "LLM_MODEL": "gemini-3.8-flash",
+        "EMBEDDING_PROVIDER": "gemini", "EMBEDDING_API_KEY": "",
+        "EMBEDDING_MODEL": "gemini-embedding-001", "EMBEDDING_DIMENSIONS": "1536",
+    }.items():
+        monkeypatch.setenv(name, value)
+
+
+def test_gemini_check_only_uses_shared_key_without_creating_clients(configured, monkeypatch, capsys):
+    configure_gemini(monkeypatch)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Configuration checks must not create provider clients")
+
+    monkeypatch.setattr(check_ai, "LLMClient", unexpected)
+    monkeypatch.setattr(check_ai, "EmbeddingClient", unexpected)
+    assert check_ai.main(["--check-only"]) == 0
+    output = capsys.readouterr().out
+    assert '"provider_called": false' in output
+    assert "test-gemini-secret-12345" not in output
+
+
+@pytest.mark.parametrize("name,value", [
+    ("GEMINI_API_KEY", ""), ("GEMINI_API_KEY", "key with spaces"),
+    ("LLM_MODEL", "../invalid"), ("EMBEDDING_MODEL", "text-embedding-3-small"),
+    ("EMBEDDING_DIMENSIONS", "3073"),
+])
+def test_gemini_invalid_configuration_does_not_call_provider(configured, monkeypatch, capsys, name, value):
+    configure_gemini(monkeypatch)
+    monkeypatch.setenv(name, value)
+    assert check_ai.main(["--check-only"]) == 2
+    output = capsys.readouterr().out
+    assert '"provider_called": false' in output
+    assert "test-gemini-secret-12345" not in output
+
+
+def test_gemini_error_output_redacts_shared_key(configured, monkeypatch, capsys):
+    configure_gemini(monkeypatch)
+    check_ai.emit({"message": "provider repeated test-gemini-secret-12345"})
+    output = capsys.readouterr().out
+    assert "test-gemini-secret-12345" not in output
+    assert "<redacted>" in output

@@ -21,7 +21,7 @@ def register_blueprints(app: Flask) -> None:
         (quiz_reviews_bp, "/api/v1/quiz-reviews"),
         (grade_planning_bp, "/api/v1"),
         (comments_bp, "/api/v1/comments"),
-        (recommendations_bp, "/api/v1/recommendations"),
+        (recommendations_bp, "/api/v1/learning-analyses"),
     )
     for blueprint, prefix in blueprints:
         app.register_blueprint(blueprint, url_prefix=prefix)

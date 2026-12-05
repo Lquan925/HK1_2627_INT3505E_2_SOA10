@@ -62,7 +62,13 @@ def test_vector_dimensions_checked():
 
 def test_general_schema_forces_external_flag_without_citations():
     def handler(request):
-        schema = json.loads(request.content)["format"]["properties"]
+        data = json.loads(request.content)
+        prompt = data["messages"][0]["content"]
+        payload = json.loads(data["messages"][1]["content"])
+        assert "GENERAL" in prompt and "COURSE_CONTEXT" not in prompt
+        assert "excerpts" not in payload
+        assert payload["mode"] == "GENERAL"
+        schema = data["format"]["properties"]
         assert schema["has_external_knowledge"]["enum"] == [True]
         assert schema["citations"]["maxItems"] == 0
         return httpx.Response(200, json={"done": True, "done_reason": "stop", "message": {
