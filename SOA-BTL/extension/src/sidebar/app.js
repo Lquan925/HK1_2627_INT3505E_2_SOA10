@@ -17,11 +17,13 @@ const state = {
   learningAnalyses: [], learningAnalysis: null,
 };
 const purposes = {
-  KNOWLEDGE_QA: 'Hỏi đáp theo tài liệu',
-  KNOWLEDGE_SEARCH: 'Tìm kiếm và xem toàn bộ đoạn nguồn',
-  DOCUMENT_SUMMARY: 'Tóm tắt tài liệu',
-  LEARNING_ANALYSIS: 'Phân tích & gợi ý ôn tập từ tài liệu',
+  KNOWLEDGE_QA: { label: 'Hỏi đáp theo tài liệu', hint: 'Cho phép AI trả lời câu hỏi từ tài liệu môn học' },
+  KNOWLEDGE_SEARCH: { label: 'Tìm kiếm & xem đoạn nguồn', hint: 'Cho phép tìm kiếm và mở xem toàn bộ đoạn trích' },
+  DOCUMENT_SUMMARY: { label: 'Tóm tắt tài liệu', hint: 'Cho phép tạo bản tóm tắt theo tài liệu hoặc chủ đề' },
+  LEARNING_ANALYSIS: { label: 'Gợi ý ôn tập từ tài liệu', hint: 'Cho phép đối chiếu tài liệu khi lập kế hoạch ôn tập' },
 };
+const docStatusLabel = status => ({ INDEXED: 'Đã sẵn sàng', PENDING: 'Đang xử lý', FAILED: 'Lỗi xử lý' }[status] || status || 'Chưa đồng bộ');
+const sessionModeLabel = m => ({ GENERAL: 'Kiến thức chung', COURSE_CONTEXT: 'Theo môn học', MULTI_COURSE_SUMMARY: 'Tóm tắt đa môn' }[m] || m);
 let lastFocus = null;
 let modalVersion = 0;
 let configuring = false;
@@ -58,18 +60,32 @@ function formatTime(date) {
   const value = new Date(date); return Number.isNaN(value.getTime()) ? '' : value.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
 }
 function link(url, label = 'Mở tài liệu gốc') { const safe = safeSourceUrl(url); return safe ? `<a href="${e(safe)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>` : ''; }
+const featureLabels = {
+  chat: 'Hỏi đáp',
+  documents: 'Tài liệu & nguồn',
+  summary: 'Tóm tắt',
+  quiz: 'Review quiz',
+  grades: 'Mục tiêu điểm',
+  revision: 'Gợi ý ôn tập',
+  settings: 'Cài đặt kết nối',
+};
+const COPY_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 function citations(items) {
   if (!Array.isArray(items) || !items.length) return '';
-  return `<section class="citations" aria-label="Nguồn trích dẫn">${items.map((c, i) => `<details class="citation"><summary>[${i + 1}] ${e(c.document_title)}${c.location_label ? ' · ' + e(c.location_label) : ''}</summary><blockquote>${e(c.quoted_snippet)}</blockquote><div class="row"><button type="button" data-chunk="${e(c.chunk_id)}" data-document="${e(c.document_id)}">Xem đoạn nguồn</button>${link(state.documents.find(d => d.id === c.document_id)?.source_url)}</div></details>`).join('')}</section>`;
+  return `<section class="citations" aria-label="Nguồn trích dẫn">${items.map((c, i) => {
+    const fullLabel = `${c.document_title}${c.location_label ? ' · ' + c.location_label : ''}`;
+    const shortLabel = c.location_label || c.document_title;
+    return `<details class="citation"><summary title="${e(fullLabel)}">[${i + 1}] ${e(shortLabel)}</summary><blockquote>${e(c.quoted_snippet)}</blockquote><div class="row"><button type="button" data-chunk="${e(c.chunk_id)}" data-document="${e(c.document_id)}">Xem đoạn nguồn</button>${link(state.documents.find(d => d.id === c.document_id)?.source_url)}</div></details>`;
+  }).join('')}</section>`;
 }
 function renderChat() {
   const current = mode();
   let html = `<div class="segmented" role="group" aria-label="Chế độ hỏi đáp"><button type="button" data-mode="GENERAL" aria-pressed="${current === 'GENERAL'}" ${state.sending ? 'disabled' : ''}>Kiến thức chung</button><button type="button" data-mode="COURSE_CONTEXT" aria-pressed="${current === 'COURSE_CONTEXT'}" ${state.sending ? 'disabled' : ''}>Từ tài liệu</button></div>`;
-  if (!state.config.hasToken) return html + '<div class="empty"><h2>Bắt đầu học cùng StudyMate</h2><p>Kết nối backend để tạo phiên và lưu hội thoại của bạn.</p><button type="button" class="primary" data-action="settings">Thiết lập kết nối</button></div>';
+  if (!state.config.hasToken) return html + '<div class="empty"><div class="empty-mark" aria-hidden="true">✦</div><h2>Bắt đầu học cùng StudyMate</h2><p>Kết nối backend để tạo phiên và lưu hội thoại của bạn.</p><button type="button" class="primary" data-action="settings">Thiết lập kết nối</button></div>';
   if (state.loading) return html + '<p class="loading" role="status">Đang tải lịch sử từ backend…</p>';
   if (state.session) html += `<p class="small muted spaced">${e(state.session.course_name || state.session.course_id || 'Hỏi đáp chung')} · ${e(formatTime(state.session.created_at))}</p>`;
-  if (!state.messages.length) html += `<div class="empty"><h2>Hôm nay mình học gì?</h2><p>${current === 'GENERAL' ? 'Đặt câu hỏi để bắt đầu một hội thoại mới.' : 'Chọn môn và tài liệu đã lập chỉ mục để hỏi có căn cứ.'}</p>${current === 'COURSE_CONTEXT' ? '<button type="button" data-action="documents">Chọn tài liệu</button>' : ''}</div>`;
-  html += state.messages.map((m, i) => m.role === 'USER' ? `<div class="bubble">${e(m.content)}</div>` : `<article class="answer"><div class="answer-head"><strong>StudyMate${m.message_type === 'SUMMARY' ? ' · Tóm tắt' : ''}</strong><span class="muted small">${e(formatTime(m.created_at))}</span></div><div class="message-content">${e(m.content)}</div>${m.answer_status === 'INSUFFICIENT_CONTEXT' ? '<p class="scope">Chưa đủ căn cứ từ các tài liệu đã chọn.</p>' : ''}${m.has_external_knowledge ? `<p class="small muted">${e(m.external_knowledge_note || 'Có sử dụng kiến thức ngoài tài liệu.')}</p>` : ''}${m.is_partial_content ? '<p class="scope">Nội dung chỉ được đọc một phần.</p>' : ''}${m.coverage_note ? `<p class="small muted">${e(m.coverage_note)}</p>` : ''}${citations(m.citations)}<button type="button" class="text-button" data-copy="${i}">Sao chép câu trả lời</button></article>`).join('');
+  if (!state.messages.length) html += `<div class="empty"><div class="empty-mark" aria-hidden="true">✦</div><h2>Hôm nay mình học gì?</h2><p>${current === 'GENERAL' ? 'Đặt câu hỏi để bắt đầu một hội thoại mới.' : 'Chọn môn và tài liệu đã đồng bộ để hỏi có căn cứ.'}</p>${current === 'COURSE_CONTEXT' ? '<button type="button" class="primary" data-action="documents">Chọn tài liệu</button>' : ''}</div>`;
+  html += state.messages.map((m, i) => m.role === 'USER' ? `<div class="bubble">${e(m.content)}</div>` : `<article class="answer"><div class="answer-head"><span class="ai-label"><span class="ai-dot" aria-hidden="true">✦</span>StudyMate${m.message_type === 'SUMMARY' ? ' · Tóm tắt' : ''}</span><div class="answer-meta"><span class="muted tiny">${e(formatTime(m.created_at))}</span><button type="button" class="copy-icon-btn" data-copy="${i}" aria-label="Sao chép câu trả lời" title="Sao chép câu trả lời">${COPY_ICON}</button></div></div><div class="message-content">${e(m.content)}</div>${m.answer_status === 'INSUFFICIENT_CONTEXT' ? '<p class="scope">Chưa đủ căn cứ từ các tài liệu đã chọn.</p>' : ''}${m.has_external_knowledge ? `<p class="small muted">${e(m.external_knowledge_note || 'Có sử dụng kiến thức ngoài tài liệu.')}</p>` : ''}${m.is_partial_content ? '<p class="scope">Nội dung chỉ được đọc một phần.</p>' : ''}${m.coverage_note ? `<p class="small muted">${e(m.coverage_note)}</p>` : ''}${citations(m.citations)}</article>`).join('');
   if (state.sending) html += '<p class="loading" role="status">Đang chờ AI trả lời. Hãy chờ hoàn tất trước khi chuyển hội thoại hoặc gửi thêm câu hỏi.</p>';
   if (state.uncertain) html += '<p class="scope">Cần kiểm tra lại lịch sử trước khi gửi tiếp.</p><button type="button" data-action="reload">Tải lại lịch sử</button>';
   if (state.session) html += '<p><button type="button" class="text-button" data-action="reload">Tải lại hội thoại</button></p>';
@@ -85,20 +101,62 @@ function hasAllCourseConsent(category = 'COURSE_DOCUMENTS') {
 function renderDocuments() {
   const course = activeCourse();
   const hasPageText = Boolean(state.portal?.sections?.length);
-  return `<h2>Tài liệu & quyền sử dụng</h2><p class="subtitle">Tài liệu của phiên ứng dụng, được lọc theo môn.</p><form id="course-form"><label for="course-id">Mã môn trên backend / Portal</label><input id="course-id" required maxlength="255" value="${e(state.courseId)}" placeholder="Ví dụ: 7040 hoặc SOA trong demo"><button class="spaced" type="submit">Tải danh sách tài liệu</button></form>${state.session?.mode === 'COURSE_CONTEXT' && course !== state.courseId ? `<p class="scope">Hội thoại hiện tại thuộc môn ${e(course)}. Tạo chat mới để dùng môn khác.</p>` : ''}${state.portal ? `<h3 class="spaced">Dữ liệu đọc từ trang Portal</h3>${hasPageText ? `<div class="doc-row"><span><strong>Nội dung chữ trên trang: ${e(state.portal.pageTitle || state.portal.courseName)}</strong><span class="small muted">~${e(state.portal.sections[0].content.length)} ký tự${state.portal.isPartialContent ? ' · Một phần' : ''}</span></span><button type="button" data-action="sync-page" ${state.busy ? 'disabled' : ''}>Đồng bộ trang</button></div>` : ''}${(state.portal.warnings || []).map(warning => `<p class="scope">${e(warning)}</p>`).join('')}${!state.portal.documents.length ? '<p class="scope">Chưa tìm thấy file trên trang này. Thử mở Modules hoặc Files của môn, chờ trang tải xong rồi bấm Đọc trang.</p>' : ''}<p class="small muted spaced">${state.portal.documents.length} liên kết tài liệu. Tên file không chứng minh đã đọc được PDF. Đồng bộ chỉ gửi file bạn chọn, tối đa 8 MiB.</p>${state.portal.documents.map((d, i) => `<div class="doc-row"><span><strong>${e(d.title)}</strong><span class="small muted">Nguồn Portal · ${e(state.documents.find(source => source.external_doc_id === d.externalDocId && source.course_id === state.portal.courseId)?.index_status || 'Chưa đồng bộ')}</span></span><button type="button" data-sync="${i}" ${state.busy ? 'disabled' : ''}>Đồng bộ</button></div>`).join('')}<button type="button" class="text-button spaced" data-action="forget">Ngừng đọc / quên dữ liệu trang</button>` : ''}<h3 class="spaced">Tài liệu trên backend</h3>${state.documents.length ? state.documents.map(d => `<label class="doc-row"><input type="checkbox" data-select-document="${e(d.id)}" ${state.selected.includes(d.id) ? 'checked' : ''} ${d.index_status !== 'INDEXED' ? 'disabled' : ''}><span><strong>${e(d.title)}</strong><span class="small muted">${e(d.course_id)} · ${e(d.index_status)}${d.is_partial_content ? ' · Đọc một phần' : ''}</span>${d.source_url ? '<br>' + link(d.source_url) : ''}</span></label>`).join('') : '<p class="small muted">Chưa có tài liệu cho môn này. Đọc trang Portal để tìm file hoặc nội dung chữ, rồi đồng bộ.</p>'}<div class="actions"><button type="button" class="primary" data-action="ask-documents">Hỏi từ nguồn đã chọn</button><button type="button" data-action="summary">Tóm tắt</button></div><form id="consent-form" class="card"><h3>Quyền dữ liệu theo mục đích</h3><p class="small muted">Chỉ thay đổi khi bạn bấm Lưu quyền. Nếu quyền hiện tại áp dụng mọi môn, bỏ chọn sẽ thu hồi toàn bộ mục đích đó.</p><label class="doc-row"><input type="checkbox" id="consent-all-courses" ${hasAllCourseConsent() ? 'checked' : ''}><span><strong>Áp dụng cho tất cả môn học</strong></span></label>${Object.entries(purposes).map(([key, label]) => `<label class="doc-row"><input type="checkbox" name="purpose" value="${key}" ${hasConsent(key) ? 'checked' : ''}><span>${label}</span></label>`).join('')}<button type="submit" class="spaced">Lưu quyền</button></form><p class="scope">Consent không thay thế quyền truy cập nguồn. Backend cần bộ xác minh Portal thật để xử lý môn ${e(state.courseId || 'đang chọn')}.</p>`;
+  return `<h2>Tài liệu & quyền sử dụng</h2>
+<p class="subtitle">Lọc tài liệu theo môn học và bật/tắt quyền truy cập dữ liệu.</p>
+<div class="card">
+  <form id="course-form" class="inline-form">
+    <div class="field"><label for="course-id">Mã môn trên backend / Portal</label><input id="course-id" required maxlength="255" value="${e(state.courseId)}" placeholder="Ví dụ: 7040 hoặc SOA"></div>
+    <button type="submit">Tải</button>
+  </form>
+  ${state.session?.mode === 'COURSE_CONTEXT' && course !== state.courseId ? `<p class="scope">Hội thoại hiện tại thuộc môn ${e(course)}. Tạo chat mới để dùng môn khác.</p>` : ''}
+</div>
+${state.portal ? `<div class="card"><div class="row between"><h3>Đọc từ trang Portal</h3><button type="button" class="text-button" data-action="forget">Quên trang</button></div>${hasPageText ? `<div class="doc-row"><span><strong>Nội dung chữ: ${e(state.portal.pageTitle || state.portal.courseName)}</strong><span class="small muted">~${e(state.portal.sections[0].content.length)} ký tự${state.portal.isPartialContent ? ' · Một phần' : ''}</span></span><button type="button" data-action="sync-page" ${state.busy ? 'disabled' : ''}>Đồng bộ trang</button></div>` : ''}${(state.portal.warnings || []).map(warning => `<p class="scope">${e(warning)}</p>`).join('')}${!state.portal.documents.length ? '<p class="scope">Chưa tìm thấy file trên trang này. Mở Modules hoặc Files rồi bấm Đọc trang.</p>' : ''}<p class="small muted">${state.portal.documents.length} liên kết tài liệu (tối đa 8 MiB/file).</p>${state.portal.documents.map((d, i) => { const matched = state.documents.find(source => source.external_doc_id === d.externalDocId && source.course_id === state.portal.courseId); return `<div class="doc-row"><span><strong>${e(d.title)}</strong><span class="small muted" title="${e(matched?.index_status || '')}">Portal · ${e(docStatusLabel(matched?.index_status))}</span></span><button type="button" data-sync="${i}" ${state.busy ? 'disabled' : ''}>Đồng bộ</button></div>`; }).join('')}</div>` : ''}
+<div class="card">
+  <h3>Tài liệu đã đồng bộ (${state.documents.length})</h3>
+  ${state.documents.length ? state.documents.map(d => `<label class="doc-row"><input type="checkbox" data-select-document="${e(d.id)}" ${state.selected.includes(d.id) ? 'checked' : ''} ${d.index_status !== 'INDEXED' ? 'disabled' : ''}><span><strong>${e(d.title)}</strong><span class="small muted" title="${e(d.index_status)}">${e(d.course_id)} · ${e(docStatusLabel(d.index_status))}${d.is_partial_content ? ' · Đọc một phần' : ''}</span>${d.source_url ? ' · ' + link(d.source_url) : ''}</span></label>`).join('') : '<p class="small muted">Chưa có tài liệu cho môn này. Đọc trang Portal rồi đồng bộ.</p>'}
+  <div class="sticky-actions"><button type="button" class="primary" data-action="ask-documents">Hỏi từ nguồn đã chọn</button><button type="button" data-action="summary">Tóm tắt</button></div>
+</div>
+<form id="consent-form" class="card">
+  <h3>Quyền sử dụng dữ liệu</h3>
+  <p class="small muted">Bật/tắt các quyền bạn cho phép rồi bấm Lưu quyền.</p>
+  <div class="toggle-list">
+    <label class="toggle-item" title="ALL_AUTHORIZED_COURSES"><span class="toggle-label"><strong>Áp dụng cho tất cả môn học</strong><small>Tự động áp dụng cho mọi môn bạn có quyền trên Portal</small></span><span class="toggle-switch"><input type="checkbox" id="consent-all-courses" ${hasAllCourseConsent() ? 'checked' : ''}></span></label>
+    ${Object.entries(purposes).map(([key, info]) => `<label class="toggle-item" title="${key}"><span class="toggle-label">${info.label}<small>${info.hint}</small></span><span class="toggle-switch"><input type="checkbox" name="purpose" value="${key}" ${hasConsent(key) ? 'checked' : ''}></span></label>`).join('')}
+  </div>
+  <div class="sticky-actions"><button type="submit" class="primary">Lưu quyền</button></div>
+</form>`;
 }
 function renderSummary() {
-  return `<h2>Tóm tắt tài liệu</h2><p class="subtitle">Dùng nguồn đã chọn trong Tài liệu. Kết quả được lưu vào lịch sử hội thoại.</p><p>${selectedDocuments().length} tài liệu đã lập chỉ mục được chọn.</p><button type="button" data-action="documents">Chọn nguồn</button><form id="summary-form"><label for="summary-topic">Chủ đề (bắt buộc nếu chọn nhiều tài liệu)</label><input id="summary-topic" maxlength="1000" placeholder="Ví dụ: Thiết kế hợp đồng API"><label for="summary-detail">Mức độ</label><select id="summary-detail"><option value="SHORT">Ngắn gọn</option><option value="DETAILED">Chi tiết</option></select><button type="submit" class="primary spaced" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Đang xử lý…' : 'Tóm tắt'}</button></form>${state.summary ? `<section class="answer"><h3>Bản tóm tắt</h3><p class="message-content">${e(state.summary.summary)}</p>${state.summary.is_partial_content ? '<p class="scope">Chỉ đọc được một phần nội dung.</p>' : ''}<p class="small muted">${e(state.summary.coverage_note)}</p>${citations(state.summary.citations)}<button type="button" data-action="open-summary">Mở trong lịch sử</button></section>` : ''}`;
+  return `<h2>Tóm tắt tài liệu</h2>
+<p class="subtitle">Dùng tài liệu đã đồng bộ trong tab Tài liệu; kết quả lưu vào lịch sử hội thoại.</p>
+<div class="card">
+  <div class="row between">
+    <span class="small">Đã chọn <strong>${selectedDocuments().length}</strong> tài liệu sẵn sàng</span>
+    <button type="button" data-action="documents">Chọn nguồn</button>
+  </div>
+  <form id="summary-form" class="spaced">
+    <div class="grid-2">
+      <div><label for="summary-topic">Chủ đề (tùy chọn)</label><input id="summary-topic" maxlength="1000" placeholder="VD: Quy tắc mượn sách"></div>
+      <div><label for="summary-detail">Mức độ</label><select id="summary-detail"><option value="SHORT">Ngắn gọn</option><option value="DETAILED">Chi tiết</option></select></div>
+    </div>
+    <div class="sticky-actions"><button type="submit" class="primary" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Đang xử lý…' : 'Tóm tắt tài liệu'}</button></div>
+  </form>
+</div>
+${state.summary ? `<section class="answer"><div class="answer-head"><strong>Bản tóm tắt</strong><button type="button" class="text-button" data-action="open-summary">Mở trong lịch sử ↗</button></div><p class="message-content">${e(state.summary.summary)}</p>${state.summary.is_partial_content ? '<p class="scope">Chỉ đọc được một phần nội dung.</p>' : ''}<p class="small muted">${e(state.summary.coverage_note)}</p>${citations(state.summary.citations)}</section>` : ''}`;
 }
 function renderSettings() {
-  return `<h2>Kết nối backend</h2><p class="subtitle">Token bên dưới là token phiên ứng dụng do backend cấp, không phải token đăng nhập Portal.</p><form id="settings-form"><label for="base-url">Địa chỉ API</label><input type="url" id="base-url" value="${e(state.config.baseUrl || 'http://127.0.0.1:8000/api/v1')}" required><p class="small muted">Hỗ trợ localhost hoặc 127.0.0.1 tại cổng 8000/8001.</p><label for="session-token">Token phiên có sẵn (tuỳ chọn)</label><input type="password" id="session-token" autocomplete="off" placeholder="Để trống để giữ token đã lưu"><p class="small muted">${state.config.hasToken ? 'Đã lưu token trong extension.' : 'Chưa có token. Lưu & kết nối sẽ tạo phiên ứng dụng mới.'}</p><button type="submit" class="primary spaced">Lưu & kết nối</button></form><div class="card"><h3>Phiên ứng dụng</h3><p class="small muted">Mã phiên ứng dụng: ${e(state.config.ownerId || 'Token nhập lại chưa kèm mã phiên')}</p><p class="small muted">${state.config.expiresAt ? 'Hết hạn: ' + e(formatTime(state.config.expiresAt)) : 'Token nhập lại có thể không kèm ngày hết hạn.'}</p><p class="small muted">Đổi token hoặc tạo phiên mới sẽ chuyển sang lịch sử của phiên đó. Token cũ không được tự thay thế khi hết hạn.</p><button type="button" data-action="reset-identity">Tạo phiên ứng dụng mới</button></div><p class="small muted">API key AI được cấu hình trên backend. Extension không cần mật khẩu hoặc token Portal.</p>`;
+  return `<h2>Kết nối backend</h2><p class="subtitle">Token bên dưới là token phiên ứng dụng do backend cấp, không phải token đăng nhập Portal.</p><form id="settings-form" class="card"><label for="base-url">Địa chỉ API</label><input type="url" id="base-url" value="${e(state.config.baseUrl || 'http://127.0.0.1:8000/api/v1')}" required><p class="small muted">Hỗ trợ localhost hoặc 127.0.0.1 tại cổng 8000/8001.</p><label for="session-token">Token phiên có sẵn (tuỳ chọn)</label><input type="password" id="session-token" autocomplete="off" placeholder="Để trống để giữ token đã lưu"><p class="small muted">${state.config.hasToken ? 'Đã lưu token trong extension.' : 'Chưa có token. Lưu & kết nối sẽ tạo phiên ứng dụng mới.'}</p><div class="sticky-actions"><button type="submit" class="primary">Lưu & kết nối</button></div></form><div class="card"><h3>Phiên ứng dụng</h3><p class="small muted">Mã phiên ứng dụng: ${e(state.config.ownerId || 'Token nhập lại chưa kèm mã phiên')}</p><p class="small muted">${state.config.expiresAt ? 'Hết hạn: ' + e(formatTime(state.config.expiresAt)) : 'Token nhập lại có thể không kèm ngày hết hạn.'}</p><button type="button" class="spaced" data-action="reset-identity">Tạo phiên ứng dụng mới</button></div>`;
 }
 function renderContextBar() {
   const readButton = $('[data-action="read"]');
   readButton.disabled = state.readingPortal;
   readButton.textContent = state.readingPortal ? 'Đang đọc…' : 'Đọc trang';
-  $('#course-label').textContent = state.courseName || (state.courseId ? `Môn ${state.courseId}` : 'Chưa đọc trang Portal');
-  $('#page-label').textContent = state.portal ? state.portal.pageTitle : (state.courseId ? `Mã môn: ${state.courseId}` : 'Tự động đọc khi mở trang môn học trên Portal.');
+  const courseText = state.courseName || (state.courseId ? `Môn ${state.courseId}` : 'Chưa đọc Portal');
+  const pageText = state.portal ? state.portal.pageTitle : (state.courseId ? `Mã môn: ${state.courseId}` : 'Tự động đọc khi mở trang môn học trên Portal.');
+  $('#course-label').textContent = courseText;
+  $('#course-label').title = pageText;
+  $('#page-label').textContent = pageText;
+  $('#status-dot')?.classList.toggle('connected', Boolean(state.config.hasToken));
 }
 function renderAfterAutoRead(silent) {
   const focused = document.activeElement;
@@ -110,12 +168,25 @@ function renderAfterAutoRead(silent) {
   }
   render();
 }
+function switchFeature(nextFeature) {
+  if (!nextFeature || state.feature === nextFeature) return;
+  state.feature = nextFeature;
+  render();
+  if (!state.config.hasToken) return;
+  if (state.feature === 'documents') run(async () => { await loadConsent(); await loadDocuments(); render(); });
+  else if (state.feature === 'grades') run(async () => { await loadConsent(); await loadGradeGoals(); render(); });
+  else if (state.feature === 'quiz') run(async () => { await loadConsent(); await loadQuizReviews(); render(); });
+  else if (state.feature === 'revision') run(async () => { await loadConsent(); await loadDocuments(); await loadAnalyses(); render(); });
+}
 function render() {
-  $('#feature').value = state.feature;
+  document.querySelectorAll('#feature-tabs [data-feature]').forEach(btn => {
+    btn.setAttribute('aria-selected', String(btn.dataset.feature === state.feature));
+  });
+  $('#settings-btn')?.setAttribute('aria-pressed', String(state.feature === 'settings'));
   renderContextBar();
   $('#connection').textContent = state.config.hasToken ? 'Đã có phiên' : 'Chưa kết nối';
   $('#chat-footer').hidden = state.feature !== 'chat';
-  $('#view').setAttribute('aria-label', $('#feature').selectedOptions[0].textContent);
+  $('#view').setAttribute('aria-label', featureLabels[state.feature] || 'Hỏi đáp');
   const views = {
     chat: renderChat,
     documents: renderDocuments,
@@ -130,7 +201,7 @@ function render() {
 }
 function syncComposer() {
   $('#character-count').textContent = `${$('#question').value.length}/4000`;
-  $('#source-button').textContent = mode() === 'GENERAL' ? 'Kiến thức chung' : `${selectedDocuments().length} nguồn · ${activeCourse() || 'Chưa chọn môn'}`;
+  $('#source-button').textContent = mode() === 'GENERAL' ? '🌐 Kiến thức chung' : `📎 ${selectedDocuments().length} nguồn · ${activeCourse() || 'Chưa chọn môn'}`;
   $('#send').disabled = !state.config.hasToken || state.sending || state.loading || state.uncertain || !$('#question').value.trim() || mode() === 'MULTI_COURSE_SUMMARY';
   $('#question').disabled = state.sending;
 }
@@ -229,7 +300,7 @@ async function sendQuestion() {
 }
 async function showHistory(append = false) {
   await loadSessions(append);
-  dialog('Lịch sử hội thoại', state.sessions.map(s => `<button type="button" class="history-row" data-session="${e(s.id)}" aria-current="${state.session?.id === s.id}"><strong>${e(s.course_name || s.course_id || (s.mode === 'GENERAL' ? 'Hỏi đáp chung' : 'Tổng hợp tài liệu'))}</strong><small>${e(s.mode)} · ${e(formatTime(s.created_at))}</small></button>`).join('') + (!state.sessions.length ? '<p class="muted">Chưa có hội thoại. Gửi câu hỏi để bắt đầu.</p>' : '') + (state.moreSessions ? '<button type="button" data-action="more-history">Tải thêm hội thoại</button>' : ''));
+  dialog('Lịch sử hội thoại', state.sessions.map(s => `<button type="button" class="history-row" data-session="${e(s.id)}" aria-current="${state.session?.id === s.id}"><strong>${e(s.course_name || s.course_id || (s.mode === 'GENERAL' ? 'Hỏi đáp chung' : 'Tổng hợp tài liệu'))}</strong><small title="${e(s.mode)}">${e(sessionModeLabel(s.mode))} · ${e(formatTime(s.created_at))}</small></button>`).join('') + (!state.sessions.length ? '<p class="muted">Chưa có hội thoại. Gửi câu hỏi để bắt đầu.</p>' : '') + (state.moreSessions ? '<button type="button" data-action="more-history">Tải thêm hội thoại</button>' : ''));
 }
 async function loadConsent() { const account = state.account; const consents = await api({ path: '/consents' }); if (account === state.account) state.consents = consents; }
 async function ensureDocumentConsent(courseId) {
@@ -280,7 +351,7 @@ async function openChunk(documentId, chunkId) {
   } catch (error) {
     if (!current()) return;
     if (error.status === 403) { state.messages = []; state.summary = null; render(); }
-    $('#modal-body').innerHTML = `<p>${e(error.status === 403 ? 'Để xem toàn bộ đoạn nguồn, cần quyền KNOWLEDGE_SEARCH hoặc DOCUMENT_SUMMARY cho môn này và quyền nguồn hiện hành.' : displayError(error))}</p>`;
+    $('#modal-body').innerHTML = `<p>${e(error.status === 403 ? 'Để xem toàn bộ đoạn nguồn, hãy bật quyền Tìm kiếm hoặc Tóm tắt tài liệu cho môn này.' : displayError(error))}</p>`;
   }
 }
 async function refreshPortalBackendData(courseId, { silent = false, includeDocuments = true, includeGrades = false, includeQuizReviews = false } = {}) {
@@ -568,15 +639,6 @@ function resetAccountView() {
   render();
 }
 async function run(task) { inlineNotice('', 'error'); try { await task(); } catch (error) { errorHandler(error); } }
-$('#feature').addEventListener('change', () => {
-  state.feature = $('#feature').value;
-  render();
-  if (!state.config.hasToken) return;
-  if (state.feature === 'documents') run(async () => { await loadConsent(); await loadDocuments(); render(); });
-  else if (state.feature === 'grades') run(async () => { await loadConsent(); await loadGradeGoals(); render(); });
-  else if (state.feature === 'quiz') run(async () => { await loadConsent(); await loadQuizReviews(); render(); });
-  else if (state.feature === 'revision') run(async () => { await loadConsent(); await loadDocuments(); await loadAnalyses(); render(); });
-});
 $('#question').addEventListener('input', syncComposer);
 $('#question').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); if (!$('#send').disabled) run(sendQuestion); } });
 document.addEventListener('submit', event => {
@@ -649,6 +711,7 @@ document.addEventListener('change', event => {
 document.addEventListener('click', event => {
   const el = event.target.closest('button'); if (!el || el.disabled) return;
   run(async () => {
+    if (el.dataset.feature) { switchFeature(el.dataset.feature); return; }
     if (el.dataset.mode) { await newChat(el.dataset.mode); return; }
     if (el.dataset.session) { $('#modal').close(); await selectSession(el.dataset.session); return; }
     if (el.dataset.chunk) { await openChunk(el.dataset.document, el.dataset.chunk); return; }

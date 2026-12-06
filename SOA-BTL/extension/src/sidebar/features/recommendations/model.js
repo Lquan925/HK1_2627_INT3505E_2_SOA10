@@ -38,48 +38,43 @@ export function renderRecommendations(state, hasQuizAnalysisConsent, hasDocAnaly
   const draft = state.analysisDraft;
   const analysis = state.learningAnalysis;
 
-  return `<h2>Gợi ý ôn tập (UC10)</h2>
-<p class="subtitle">Phân tích từ dữ liệu chi tiết từng câu hỏi; tách bạch bằng chứng quan sát và suy luận AI.</p>
+  return `<h2>Gợi ý ôn tập</h2>
+<p class="subtitle">Phân tích điểm yếu theo từng câu hỏi; tách bạch bằng chứng quan sát và suy luận AI.</p>
 <div class="card">
-  <label class="doc-row" style="border-top:0">
-    <input type="checkbox" id="analysis-quiz-consent" ${hasQuizAnalysisConsent ? 'checked' : ''}>
-    <span>Cho phép dùng bài làm Portal để phân tích (QUIZ_SUBMISSIONS · LEARNING_ANALYSIS)</span>
-  </label>
-  <label class="doc-row" style="border-bottom:0">
-    <input type="checkbox" id="analysis-doc-consent" ${hasDocAnalysisConsent ? 'checked' : ''}>
-    <span>Cho phép đối chiếu tài liệu môn (COURSE_DOCUMENTS · LEARNING_ANALYSIS)</span>
-  </label>
+  <div class="toggle-list" style="margin-top:0">
+    <label class="toggle-item" title="QUIZ_SUBMISSIONS · LEARNING_ANALYSIS"><span class="toggle-label">Dùng bài làm Portal để phân tích<small>Cho phép phân tích các câu làm sai hoặc điểm thấp</small></span><span class="toggle-switch"><input type="checkbox" id="analysis-quiz-consent" ${hasQuizAnalysisConsent ? 'checked' : ''}></span></label>
+    <label class="toggle-item" title="COURSE_DOCUMENTS · LEARNING_ANALYSIS"><span class="toggle-label">Đối chiếu tài liệu môn học<small>Cho phép gắn tài liệu liên quan vào kế hoạch ôn tập</small></span><span class="toggle-switch"><input type="checkbox" id="analysis-doc-consent" ${hasDocAnalysisConsent ? 'checked' : ''}></span></label>
+  </div>
 </div>
 
 <form id="analysis-form" class="card">
   <h3>Thiết lập phân tích</h3>
-  <label for="an-course-id">Mã môn</label>
-  <input id="an-course-id" value="${e(state.courseId || draft.course_id)}" required>
-  <label for="an-focus">Chủ đề muốn tập trung (tuỳ chọn)</label>
-  <input id="an-focus" value="${e(draft.focus_topic)}" placeholder="Ví dụ: RESTful API & OpenAPI">
-  <p class="small muted">Đang chọn ${selectedDocs.length} tài liệu đã lập chỉ mục để gợi ý nguồn ôn tập.</p>
-  <label class="doc-row" style="border:0"><input type="checkbox" id="an-use-stored" ${draft.useStoredOnly ? 'checked' : ''}><span>Tự lấy dữ liệu câu hỏi từ các lượt Review quiz đã lưu cho môn này</span></label>
-  ${!draft.useStoredOnly ? `<div class="row between spaced"><h3>Bằng chứng câu hỏi</h3><button type="button" data-action="add-evidence">+ Thêm câu</button></div>
+  <div class="grid-2">
+    <div><label for="an-course-id">Mã môn</label><input id="an-course-id" value="${e(state.courseId || draft.course_id)}" required></div>
+    <div><label for="an-focus">Chủ đề tập trung</label><input id="an-focus" value="${e(draft.focus_topic)}" placeholder="VD: RESTful API"></div>
+  </div>
+  <p class="small muted">Đang chọn <strong>${selectedDocs.length}</strong> tài liệu sẵn sàng để gợi ý nguồn ôn tập.</p>
+  <label class="toggle-item compact spaced"><span class="toggle-label">Lấy dữ liệu từ các lượt đánh giá Quiz đã lưu</span><span class="toggle-switch"><input type="checkbox" id="an-use-stored" ${draft.useStoredOnly ? 'checked' : ''}></span></label>
+  ${!draft.useStoredOnly ? `<div class="row between spaced"><h3>Bằng chứng câu hỏi (${draft.evidence.length})</h3><button type="button" data-action="add-evidence">+ Thêm câu</button></div>
   ${draft.evidence.map((ev, idx) => `<div class="subcard">
     <div class="row between"><strong>Mục #${idx + 1}</strong><button type="button" class="text-button" data-remove-evidence="${idx}">Xoá</button></div>
-    <div class="row">
-      <div style="flex:1"><label>Mã Quiz</label><input data-ev-field="external_quiz_id" data-ev-idx="${idx}" value="${e(ev.external_quiz_id)}" required></div>
-      <div style="width:76px"><label>Số câu</label><input type="number" min="1" data-ev-field="question_number" data-ev-idx="${idx}" value="${e(ev.question_number)}" required></div>
+    <div class="grid-3">
+      <div><label>Mã Quiz</label><input data-ev-field="external_quiz_id" data-ev-idx="${idx}" value="${e(ev.external_quiz_id)}" required></div>
+      <div><label>Số câu</label><input type="number" min="1" data-ev-field="question_number" data-ev-idx="${idx}" value="${e(ev.question_number)}" required></div>
+      <div><label>Chủ đề</label><input data-ev-field="topic_name" data-ev-idx="${idx}" value="${e(ev.topic_name ?? '')}" placeholder="Tuỳ chọn"></div>
     </div>
-    <label>Chủ đề (tuỳ chọn)</label>
-    <input data-ev-field="topic_name" data-ev-idx="${idx}" value="${e(ev.topic_name ?? '')}" placeholder="Ví dụ: HTTP Status Codes">
-    <label>Câu hỏi</label>
-    <textarea rows="2" data-ev-field="question_text" data-ev-idx="${idx}" required>${e(ev.question_text)}</textarea>
-    <label>Câu trả lời của bạn</label>
-    <textarea rows="2" data-ev-field="student_answer" data-ev-idx="${idx}">${e(ev.student_answer)}</textarea>
-    <div class="row">
-      <div style="flex:1"><label>Điểm đạt</label><input type="number" step="0.01" min="0" data-ev-field="official_points" data-ev-idx="${idx}" value="${e(ev.official_points)}" required></div>
-      <div style="flex:1"><label>Điểm tối đa</label><input type="number" step="0.01" min="0.1" data-ev-field="max_points" data-ev-idx="${idx}" value="${e(ev.max_points)}" required></div>
+    <div class="grid-2">
+      <div><label>Câu hỏi</label><textarea rows="2" data-ev-field="question_text" data-ev-idx="${idx}" required>${e(ev.question_text)}</textarea></div>
+      <div><label>Câu trả lời của bạn</label><textarea rows="2" data-ev-field="student_answer" data-ev-idx="${idx}">${e(ev.student_answer)}</textarea></div>
+    </div>
+    <div class="grid-2">
+      <div><label>Điểm đạt</label><input type="number" step="0.01" min="0" data-ev-field="official_points" data-ev-idx="${idx}" value="${e(ev.official_points)}" required></div>
+      <div><label>Điểm tối đa</label><input type="number" step="0.01" min="0.1" data-ev-field="max_points" data-ev-idx="${idx}" value="${e(ev.max_points)}" required></div>
     </div>
   </div>`).join('')}` : ''}
-  <div class="actions">
+  <div class="sticky-actions">
     <button type="submit" class="primary" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Đang phân tích…' : 'Phân tích & gợi ý ôn tập'}</button>
-    <button type="button" data-action="load-analyses" ${state.busy ? 'disabled' : ''}>Tải lịch sử phân tích</button>
+    <button type="button" data-action="load-analyses" ${state.busy ? 'disabled' : ''}>Lịch sử</button>
   </div>
 </form>
 
