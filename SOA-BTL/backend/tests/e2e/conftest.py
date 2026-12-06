@@ -7,7 +7,6 @@ adapters so tests execute fast without external API keys.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import importlib.util
 import os
 from pathlib import Path
@@ -19,13 +18,6 @@ import sqlalchemy as sa
 
 from student_assistant import create_app
 from student_assistant.extensions import db
-from student_assistant.modules.chat.models import (
-    ChatCitation,
-    ChatMessage,
-    ChatSession,
-    MessageDocument,
-)
-from student_assistant.modules.documents.errors import DocumentError
 
 
 MIGRATIONS_DIR = str(Path(__file__).resolve().parents[2] / "migrations")
@@ -127,93 +119,77 @@ class MockChatAIAdapter:
         }
 
 
-class DBDocumentChatAdapter:
-    """Real PostgreSQL-backed summary persistence adapter for Documents API."""
+class MockQuizReviewAIAdapter:
+    """Deterministic local stub for UC06 Quiz Review evaluation."""
 
-    def validate_summary_session(
-        self, owner_id: UUID, session_id: UUID, mode: str, course_id: str | None
-    ) -> None:
-        session = db.session.scalar(
-            sa.select(ChatSession).where(
-                ChatSession.id == session_id,
-                ChatSession.client_session_id == owner_id,
+    def evaluate_quiz(self, quiz_payload: dict) -> dict:
+        evaluated = []
+        has_missing = False
+        for item in quiz_payload["items"]:
+            rubric = item.get("correct_answer_or_rubric")
+            if not rubric:
+                has_missing = True
+                evaluated.append({
+                    "question_number": item["question_number"],
+                    "ai_estimated_points": None,
+                    "explanation": "Nhận xét định tính: bài làm nêu được ý cơ bản nhưng thiếu rubric để chấm điểm.",
+                    "assessment_limitations": "Thiếu đáp án/rubric cho câu hỏi này.",
+                })
+                continue
+            max_pts = float(item["max_points"])
+            answer = item.get("student_answer", "").lower()
+            if "gateway" in answer or "soa" in answer or "đúng" in answer:
+                est = max_pts
+            else:
+                est = round(max_pts * 0.5, 2)
+            evaluated.append({
+                "question_number": item["question_number"],
+                "ai_estimated_points": est,
+                "explanation": f"Đối chiếu rubric cho thấy mức điểm tham khảo là {est}/{max_pts}.",
+                "assessment_limitations": None,
+            })
+        return {
+            "items": evaluated,
+            "overall_limitations": "Một phần thiếu rubric." if has_missing else None,
+        }
+
+
+class MockCommentAIAdapter:
+    """Deterministic local stub for UC07 Comment Suggestions."""
+
+    def suggest_comment(self, ai_input: dict) -> dict:
+        nums = ", ".join(str(item["question_number"]) for item in ai_input["items"])
+        return {
+            "suggested_content": (
+                f"Kính gửi Thầy/Cô, em xin phép nhờ Thầy/Cô xem xét lại giúp em câu {nums} "
+                f"trong bài {ai_input['quiz_title']} ạ."
             )
-        )
-        if session is None or session.mode != mode or session.course_id != course_id:
-            raise DocumentError(404, "CHAT_SESSION_NOT_FOUND", "Phiên hội thoại không hợp lệ.")
+        }
 
-    def save_summary(
-        self,
-        *,
-        owner_id: UUID,
-        session_id: UUID | None,
-        mode: str,
-        course_id: str | None,
-        summary: str,
-        is_partial_content: bool,
-        coverage_note: str,
-        source_revisions: dict[UUID, str | None],
-        citations: list[dict],
-    ) -> tuple[UUID, UUID]:
-        if session_id is None:
-            chat_session = ChatSession(
-                client_session_id=owner_id,
-                mode=mode,
-                course_id=course_id,
-            )
-            db.session.add(chat_session)
-            db.session.flush()
-            session_id = chat_session.id
 
-        message = ChatMessage(
-            chat_session_id=session_id,
-            role="ASSISTANT",
-            message_type="SUMMARY",
-            content=summary,
-            answer_status="ANSWERED",
-            has_external_knowledge=False,
-            external_knowledge_note=None,
-            is_partial_content=is_partial_content,
-            coverage_note=coverage_note,
-        )
-        db.session.add(message)
-        db.session.flush()
+class MockRecommendationAIAdapter:
+    """Deterministic local stub for UC10 Learning Analyses / Recommendations."""
 
-        for doc_id, revision in source_revisions.items():
-            db.session.add(
-                MessageDocument(
-                    message_id=message.id,
-                    document_id=doc_id,
-                    source_revision_snapshot=revision,
-                    used_purpose="DOCUMENT_SUMMARY",
-                )
-            )
-        db.session.flush()
-
-        for item in citations:
-            db.session.add(
-                ChatCitation(
-                    message_id=message.id,
-                    chunk_id=UUID(item["chunk_id"]),
-                    quoted_snippet=item["quoted_snippet"],
-                    document_title_snapshot=item["document_title"],
-                    location_label=item["location_label"],
-                )
-            )
-        db.session.flush()
-        return session_id, message.id
-
-    def summary_citation_title(self, owner_id: UUID, document_id: UUID, chunk_id: UUID) -> str | None:
-        return db.session.scalar(
-            sa.select(ChatCitation.document_title_snapshot)
-            .join(ChatMessage, ChatMessage.id == ChatCitation.message_id)
-            .join(ChatSession, ChatSession.id == ChatMessage.chat_session_id)
-            .where(
-                ChatSession.client_session_id == owner_id,
-                ChatCitation.chunk_id == chunk_id,
-            )
-            .limit(1)
-        )
+    def analyze_learning(self, ai_input: dict) -> dict:
+        ev = ai_input["evidence"][0]
+        return {
+            "has_sufficient_data": True,
+            "data_limitations": None,
+            "recommendations": [
+                {
+                    "priority_rank": 1,
+                    "topic_name": ev.get("topic_name") or ai_input.get("focus_topic") or "Kiến trúc dịch vụ",
+                    "weakness_reason": "Chưa nêu đầy đủ tiêu chí trong đáp án/rubric.",
+                    "study_advice": "Ôn tập lại bài giảng và đối chiếu từng ý trong rubric.",
+                    "observed_evidence": [
+                        f"Câu {ev['question_number']} ({ev['external_quiz_id']}) đạt {ev['official_points']}/{ev['max_points']} điểm."
+                    ],
+                    "ai_inference": "Cần rèn luyện phân tích đủ các thành phần chính khi trả lời.",
+                    "related_document_id": None,
+                    "related_document_note": "Chưa đính kèm tài liệu.",
+                }
+            ],
+        }
 
 
 def _resolve_test_db_url():
@@ -262,9 +238,11 @@ def e2e_context():
             "EMBEDDING_MODEL": MockDocumentAIAdapter.MODEL,
             "PORTAL_ACCESS": AllowPortalAccess(),
             "DOCUMENT_AI": mock_ai,
-            "DOCUMENT_CHAT": DBDocumentChatAdapter(),
             "CHAT_EMBEDDING": mock_ai,
             "CHAT_AI": MockChatAIAdapter(),
+            "QUIZ_REVIEW_AI": MockQuizReviewAIAdapter(),
+            "COMMENT_AI": MockCommentAIAdapter(),
+            "RECOMMENDATION_AI": MockRecommendationAIAdapter(),
         })
         with app.app_context():
             upgrade(directory=MIGRATIONS_DIR)
