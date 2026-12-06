@@ -1,5 +1,9 @@
 # AI Student Assistant
 
+## Cập nhật extension (04/12/2026)
+
+Đã có [Chrome Extension MV3](extension/README.md) với sidebar UET, kết nối phiên ứng dụng, Chat GENERAL/COURSE_CONTEXT, lịch sử từ backend và citation/chunk. Có luồng đọc trang và đồng bộ PDF sau xác nhận. Kiểm thử dùng dữ liệu/DOM giả lập; Portal thật vẫn cần `PORTAL_ACCESS`, AI cần cấu hình backend. Xem hướng dẫn Load unpacked và giới hạn tại README extension; các số liệu tuần 13 bên dưới là snapshot ngày 01/12.
+
 ## Trạng thái tuần 13 (01/12/2026)
 
 - Đã triển khai backend Auth/Consent, Documents sync/search/chunk, Chat GENERAL và COURSE_CONTEXT RAG, Grade Planning UC08–09.

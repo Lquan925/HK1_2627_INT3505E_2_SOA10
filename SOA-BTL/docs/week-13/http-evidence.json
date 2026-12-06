@@ -1,0 +1,182 @@
+﻿[
+  {
+    "method": "GET",
+    "path": "/docs/",
+    "status": 200,
+    "request": null,
+    "response": null
+  },
+  {
+    "method": "GET",
+    "path": "/openapi/openapi.yaml",
+    "status": 200,
+    "request": null,
+    "response": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/client-sessions",
+    "status": 201,
+    "request": {},
+    "response": {
+      "client_session_id": "6d2cfe2d-becf-4446-bd11-6cc3baa839a6",
+      "expires_at": "2026-12-31T13:21:54.489284+00:00",
+      "session_token": "[redacted]"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/grade-goals",
+    "status": 201,
+    "request": {
+      "course_id": "SOA",
+      "scope_type": "COURSE_FINAL",
+      "target_score": 8.0,
+      "max_scale": 10,
+      "grading_rule": "WEIGHTED_AVERAGE",
+      "data_source": "MANUAL"
+    },
+    "response": {
+      "course_id": "SOA",
+      "data_source": "MANUAL",
+      "grading_rule": "WEIGHTED_AVERAGE",
+      "id": "58db45a0-b3e0-4e62-afb8-91b1da8fe105",
+      "max_scale": 10.0,
+      "quiz_group_id": null,
+      "scope_type": "COURSE_FINAL",
+      "target_score": 8.0,
+      "updated_at": "2026-12-01T13:21:54.501089+00:00"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/grade-goals?course_id=SOA",
+    "status": 200,
+    "request": null,
+    "response": [
+      {
+        "course_id": "SOA",
+        "data_source": "MANUAL",
+        "grading_rule": "WEIGHTED_AVERAGE",
+        "id": "58db45a0-b3e0-4e62-afb8-91b1da8fe105",
+        "max_scale": 10.0,
+        "quiz_group_id": null,
+        "scope_type": "COURSE_FINAL",
+        "target_score": 8.0,
+        "updated_at": "2026-12-01T13:21:54.501089+00:00"
+      }
+    ]
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/grade-goals/58db45a0-b3e0-4e62-afb8-91b1da8fe105",
+    "status": 200,
+    "request": {
+      "target_score": 8.5
+    },
+    "response": {
+      "course_id": "SOA",
+      "data_source": "MANUAL",
+      "grading_rule": "WEIGHTED_AVERAGE",
+      "id": "58db45a0-b3e0-4e62-afb8-91b1da8fe105",
+      "max_scale": 10.0,
+      "quiz_group_id": null,
+      "scope_type": "COURSE_FINAL",
+      "target_score": 8.5,
+      "updated_at": "2026-12-01T13:21:54.518007+00:00"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/grade-goals/58db45a0-b3e0-4e62-afb8-91b1da8fe105/calculate",
+    "status": 200,
+    "request": {
+      "components": [
+        {
+          "name": "Giữa kỳ",
+          "weight_percent": 50,
+          "max_score": 10,
+          "earned_score": 8,
+          "is_completed": true,
+          "data_source": "MANUAL"
+        },
+        {
+          "name": "Cuối kỳ",
+          "weight_percent": 50,
+          "max_score": 10,
+          "earned_score": null,
+          "is_completed": false,
+          "data_source": "MANUAL"
+        }
+      ]
+    },
+    "response": {
+      "explanation": "Bạn cần đạt trung bình 9/10 ở 1 bài còn lại để hoàn thành mục tiêu 8.50 (điểm tối đa có thể đạt: 9).",
+      "goal_id": "58db45a0-b3e0-4e62-afb8-91b1da8fe105",
+      "is_feasible": true,
+      "max_possible_final_score": 9.0,
+      "required_avg_remaining_score": 9.0,
+      "target_score": 8.5
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/grade-goals",
+    "status": 401,
+    "request": null,
+    "response": {
+      "details": null,
+      "error_code": "UNAUTHORIZED",
+      "message": "Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token."
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/grade-goals/58db45a0-b3e0-4e62-afb8-91b1da8fe105/calculate",
+    "status": 422,
+    "request": {
+      "components": [
+        {
+          "name": "Giữa kỳ",
+          "weight_percent": 50,
+          "max_score": 10,
+          "earned_score": 8,
+          "is_completed": true,
+          "data_source": "MANUAL"
+        }
+      ]
+    },
+    "response": {
+      "details": {
+        "invalid_fields": [
+          "components"
+        ],
+        "total_weight_percent": 50.0
+      },
+      "error_code": "INVALID_GRADE_WEIGHTS",
+      "message": "Tổng trọng số phải bằng 100% (hiện tại: 50%)."
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/grade-goals",
+    "status": 403,
+    "request": {
+      "course_id": "SOA-PORTAL",
+      "scope_type": "COURSE_FINAL",
+      "target_score": 8.0,
+      "max_scale": 10,
+      "grading_rule": "WEIGHTED_AVERAGE",
+      "data_source": "PORTAL"
+    },
+    "response": {
+      "details": {
+        "course_id": "SOA-PORTAL",
+        "data_category": "GRADE_BOOK",
+        "purpose": "GRADE_PLANNING"
+      },
+      "error_code": "FORBIDDEN",
+      "message": "Chưa có consent phù hợp cho mục đích và phạm vi yêu cầu."
+    }
+  }
+]

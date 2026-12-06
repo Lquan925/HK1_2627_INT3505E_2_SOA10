@@ -10,8 +10,8 @@
 | Grade Planning | Đã triển khai và test với PostgreSQL | Tấn |
 | Sửa cleanup và dữ liệu test RAG trên PostgreSQL | Hoàn thành; toàn suite 641 PASS, 0 SKIP | Quân, phối hợp Nam/nhóm |
 | Ghép `DOCUMENT_CHAT` cho tóm tắt | Chưa xong | Hưng, Quân |
-| Đối chiếu contract với implementation, đóng gói bằng chứng | Đang hoàn thiện | Nam, Quân |
-| Slide 5–7 trang, báo cáo tiến độ 1–2 trang, tiếp thu góp ý tuần 12 | Chưa xác nhận bàn giao trong repo | Nhóm cần chốt |
+| Đối chiếu contract với implementation, đóng gói bằng chứng | 17 route khớp 22 thao tác theo method/path; có [bảng sản phẩm và bằng chứng](week-13/README.md#đối-chiếu-sản-phẩm-bắt-buộc) | Nam, Quân |
+| Slide, báo cáo tiến độ và demo tuần 13 | Có [gói trình bày](week-13/README.md) gồm 7 slide, báo cáo 2 trang và bằng chứng Swagger Grade Planning; chờ xác nhận góp ý tuần 12 | Nam, Quân phối hợp nhóm |
 | Quiz Review, Comment, Recommendation, Extension | Chưa triển khai luồng hoàn chỉnh; cần phân công | Nhóm cần chốt |
 
 Bằng chứng test: [JUnit XML](../tests/evidence/week13-junit.xml). Demo gọi provider AI thật tách khỏi test nghiệp vụ dùng provider giả lập. Các mục thiết kế ở bảng cũ bên dưới là lịch sử backlog; không dùng để suy ra mọi module hiện vẫn là khung.

@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from json import JSONDecodeError
-from math import isfinite
+from math import hypot, isfinite
 from typing import Any
 
 import httpx
@@ -18,6 +18,7 @@ from openai import (
 # Mỗi nhóm 32 văn bản vẫn nằm trong tổng giới hạn token nếu từng văn bản hợp lệ.
 BATCH_SIZE = 32
 MODEL_DIMENSIONS = {"text-embedding-3-small": 1536, "text-embedding-3-large": 3072}
+GEMINI_MODEL_DIMENSIONS = {"gemini-embedding-001": 3072}
 
 
 class EmbeddingError(Exception):
@@ -41,7 +42,7 @@ def invalid_response():
 
 
 class EmbeddingClient:
-    """Dùng OpenAI để triển khai chức năng embedding trong giao diện DocumentAI.
+    """Dùng OpenAI, Gemini hoặc Ollama để tạo embedding trong giao diện DocumentAI.
 
     Khởi tạo một lần từ cấu hình ứng dụng, dùng chung khi lập chỉ mục và tìm kiếm.
     Client mới đảm nhiệm embedding; adapter DOCUMENT_AI đầy đủ còn cần tóm tắt.
@@ -49,6 +50,19 @@ class EmbeddingClient:
 
     def __init__(self, config: Mapping[str, Any], *, http_client: httpx.Client | None = None):
         self._local = config.get("EMBEDDING_PROVIDER") == "ollama"
+        self._gemini = config.get("EMBEDDING_PROVIDER") == "gemini"
+        if self._gemini:
+            from .gemini import settings
+            self._key, self._model, timeout, self._retries = settings(
+                config, "EMBEDDING_MODEL", "EMBEDDING_API_KEY", "EMBEDDING", EmbeddingError,
+            )
+            self._dimensions = config.get("EMBEDDING_DIMENSIONS", 1536)
+            if (self._model not in GEMINI_MODEL_DIMENSIONS
+                or type(self._dimensions) is not int
+                or not 1 <= self._dimensions <= GEMINI_MODEL_DIMENSIONS[self._model]):
+                raise configuration_error()
+            self._client = http_client if http_client is not None else httpx.Client(timeout=timeout, follow_redirects=False)
+            return
         if self._local:
             from .ollama import settings
             self._url, self._model, timeout, _ = settings(config, "EMBEDDING_MODEL", EmbeddingError)
@@ -104,6 +118,16 @@ class EmbeddingClient:
                 from .ollama import embed
                 vectors.extend(embed(self._client, self._url, self._model, dimensions, batch, EmbeddingError))
                 continue
+            if self._gemini:
+                from .gemini import post
+                response = post(self._client, model, "batchEmbedContents", self._key, {
+                    "requests": [{
+                        "model": f"models/{model}", "content": {"parts": [{"text": text}]},
+                        "outputDimensionality": dimensions,
+                    } for text in batch],
+                }, self._retries, "EMBEDDING", EmbeddingError)
+                vectors.extend(self._gemini_vectors(response, len(batch)))
+                continue
             try:
                 response = self._client.embeddings.create(
                     input=batch, model=model, dimensions=dimensions, encoding_format="float",
@@ -123,6 +147,26 @@ class EmbeddingClient:
                     503, "EMBEDDING_UNAVAILABLE", "Dịch vụ embedding chưa sẵn sàng. Hãy kiểm tra cấu hình hoặc thử lại sau.",
                 ) from None
             vectors.extend(self._ordered_vectors(response, len(batch)))
+        return vectors
+
+    def _gemini_vectors(self, response: dict, count: int) -> list[list[float]]:
+        # Gemini returns one vector per request, in request order.
+        items = response.get("embeddings")
+        if not isinstance(items, list) or len(items) != count:
+            raise invalid_response()
+        vectors = []
+        for item in items:
+            vector = item.get("values") if isinstance(item, dict) else None
+            if (not isinstance(vector, list) or len(vector) != self._dimensions
+                or not all(type(value) in {float, int} and abs(value) <= 1e18 and isfinite(value) for value in vector)
+                or not any(abs(value) >= 1e-18 for value in vector)):
+                raise invalid_response()
+            vector = [float(value) for value in vector]
+            # Embedding 001 requires manual normalization below 3072 dimensions.
+            if self._dimensions < GEMINI_MODEL_DIMENSIONS[self._model]:
+                norm = hypot(*vector)
+                vector = [value / norm for value in vector]
+            vectors.append(vector)
         return vectors
 
     def _ordered_vectors(self, response, count: int) -> list[list[float]]:

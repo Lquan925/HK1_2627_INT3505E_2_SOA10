@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><title>Portal extraction browser checks</title></head>
+<body><pre id="portal-test-results">RUNNING</pre>
+<script type="module">
+import { extractPortalPage } from '../../src/content/portal-extractor.js';
+
+// Runs the exact self-contained injected function against a detached DOM.
+// Location is a fixture object, so this never reads or navigates the real Portal.
+const execute = new Function('location', 'document', 'args', `return (${extractPortalPage.toString()})(args);`);
+const fixtureHtml = await (await fetch('./portal-course.html')).text();
+const createFixture = () => new DOMParser().parseFromString(fixtureHtml, 'text/html');
+const fixtureLocation = { origin: 'https://portal.uet.vnu.edu.vn', pathname: '/courses/7040', href: 'https://portal.uet.vnu.edu.vn/courses/7040?private=TOP_SECRET' };
+const results = [];
+function check(name, run) {
+  try { run(); results.push({ name, passed: true }); }
+  catch (error) { results.push({ name, passed: false, message: error.message }); }
+}
+function assert(condition, message) { if (!condition) throw new Error(message); }
+const read = (doc = createFixture(), location = fixtureLocation) => execute(location, doc, { expectedCourseId: '7040' });
+
+check('Reads only the course content, not account navigation, forms or hidden regions', () => {
+  const result = read();
+  const text = result.sections.map(section => section.content).join(' ');
+  assert(text.includes('Nguyên tắc thiết kế API'), 'Visible course text was lost.');
+  for (const forbidden of ['Tên tài khoản riêng tư', 'Menu không phải', 'Thông tin phụ riêng tư', 'Chữ ẩn', 'aria-hidden', 'USER_DRAFT_SECRET', 'CSRF_SECRET', 'SCRIPT_SECRET']) {
+    assert(!text.includes(forbidden), `Unexpected extracted content: ${forbidden}`);
+  }
+});
+check('Reads course identity from the breadcrumb and preserves location labels', () => {
+  const result = read();
+  assert(result.courseId === '7040', 'Wrong course ID.');
+  assert(result.courseName === 'SOA · Kiến trúc hướng dịch vụ', 'Wrong course breadcrumb.');
+  assert(result.sections[0].heading === 'Tài liệu SOA', 'Wrong heading.');
+  assert(result.sections[0].location_label === 'Nội dung chữ trên trang', 'Missing source location.');
+});
+check('Deduplicates files and removes outside-course, hidden and external links', () => {
+  const result = read();
+  assert(result.documents.length === 2, `Expected two course documents, got ${result.documents.length}.`);
+  assert(result.documents.map(doc => doc.externalDocId).join(',') === '123,124', 'Wrong file identity.');
+});
+check('Finds Canvas module attachments with nested rows and titles without a PDF suffix', () => {
+  const doc = createFixture();
+  doc.querySelector('#content').innerHTML = `<ul>
+    <li class="context_module_item attachment"><div class="ig-row"><a href="/courses/7040/modules/items/256123">Bài giảng API</a></div></li>
+    <li><a href="/courses/7040/modules/items/256125">Tài liệu từ giao diện khác</a></li>
+    <li><a href="/courses/999/modules/items/123">Môn khác</a></li>
+  </ul>`;
+  const result = read(doc);
+  assert(result.moduleItems.length === 2, 'Visible course module links were missed.');
+  assert(result.moduleItems[0].itemId === '256123' && result.moduleItems[0].isAttachment, 'Outer attachment class was missed.');
+  assert(result.moduleItems[1].itemId === '256125', 'Unstyled module link was missed.');
+});
+check('Finds the file currently open in a direct or preview viewer without download links', () => {
+  const doc = createFixture();
+  doc.querySelector('#content').innerHTML = '<h1>Bài giảng API.pdf</h1><iframe title="PDF viewer"></iframe>';
+  for (const pathname of ['/courses/7040/files/256123', '/courses/7040/files/256123/preview', '/courses/7040/files']) {
+    const href = `https://portal.uet.vnu.edu.vn${pathname}${pathname.endsWith('/files') ? '?preview=256123&verifier=SIGNED_SECRET' : '?verifier=SIGNED_SECRET'}`;
+    const result = read(doc, { ...fixtureLocation, pathname, href });
+    assert(result.documents[0]?.externalDocId === '256123', 'Current file was missed.');
+    assert(!JSON.stringify(result).includes('SIGNED_SECRET'), 'Viewer query leaked.');
+  }
+});
+check('Resolves the current module item even when the viewer contains no file anchor', () => {
+  const doc = createFixture();
+  doc.querySelector('#content').innerHTML = '<h1>Bài giảng API</h1>';
+  const pathname = '/courses/7040/modules/items/256123';
+  const result = read(doc, { ...fixtureLocation, pathname, href: `https://portal.uet.vnu.edu.vn${pathname}` });
+  assert(result.moduleItems[0]?.itemId === '256123', 'Current module item was missed.');
+});
+check('Never exposes signed query parameters in file or page URLs', () => {
+  const result = read();
+  assert(result.url === 'https://portal.uet.vnu.edu.vn/courses/7040', 'Page URL still has a query.');
+  assert(result.documents[0].url === 'https://portal.uet.vnu.edu.vn/courses/7040/files/123', 'File URL was not canonicalized.');
+  assert(!JSON.stringify(result).includes('SIGNED_SECRET'), 'Signed query leaked.');
+});
+check('Rejects quiz, grade and course changes before reading content', () => {
+  for (const pathname of ['/courses/7040/grades', '/courses/7040/quizzes/1', '/courses/999']) {
+    assert(read(createFixture(), { ...fixtureLocation, pathname }).error_code === 'PORTAL_PAGE_CHANGED', 'Unsupported route was read.');
+  }
+});
+check('Rejects a login form instead of reading its content', () => {
+  const doc = createFixture();
+  doc.querySelector('#content').insertAdjacentHTML('afterbegin', '<form action="/login"><input type="password" value="PASSWORD_SECRET"></form>');
+  const result = read(doc);
+  assert(result.error_code === 'PORTAL_LOGIN_REQUIRED', 'Login form was not blocked.');
+  assert(!JSON.stringify(result).includes('PASSWORD_SECRET'), 'Password leaked.');
+});
+check('Caps text at 50000 characters and marks partial extraction', () => {
+  const doc = createFixture();
+  doc.querySelector('#content').textContent = 'x'.repeat(51000);
+  const result = read(doc);
+  assert(result.isPartialContent === true, 'Truncation was not marked.');
+  assert(result.sections[0].content.length === 50000, 'Text limit did not apply.');
+});
+check('Caps discovered files at 100 and marks partial extraction', () => {
+  const doc = createFixture();
+  doc.querySelector('#content').innerHTML = Array.from({ length: 110 }, (_, index) => `<a href="/courses/7040/files/${index + 1000}">File ${index}</a>`).join('');
+  const result = read(doc);
+  assert(result.documents.length === 100, 'File limit did not apply.');
+  assert(result.isPartialContent === true, 'File truncation was not marked.');
+});
+check('Does not fall back to reading the full page when the content region is absent', () => {
+  const doc = createFixture(); doc.querySelector('#content').remove();
+  assert(read(doc).error_code === 'PORTAL_CONTENT_NOT_FOUND', 'Unexpected full-page fallback.');
+});
+window.portalTestResults = results;
+document.getElementById('portal-test-results').textContent = JSON.stringify(results);
+document.title = results.every(result => result.passed) ? 'PASS Portal extraction checks' : 'FAIL Portal extraction checks';
+</script>
+</body>
+</html>

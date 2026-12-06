@@ -9,8 +9,41 @@ from pathlib import Path
 from uuid import UUID
 
 from dotenv import load_dotenv
+from flask import request
 
 from student_assistant import create_app
+from student_assistant.shared.auth import find_active_session, has_consent
+
+
+def register_demo_diagnostics(app, owner_id):
+    """Explain demo sync denials without logging tokens or document content."""
+    @app.after_request
+    def explain_sync_denial(response):
+        if request.path != "/api/v1/documents/sync" or response.status_code != 403:
+            return response
+        session = find_active_session(request.headers.get("X-Session-Token"))
+        data = (request.get_json(silent=True) or {}) if request.is_json else request.form
+        if not isinstance(data, dict) and request.is_json:
+            return response
+        course = data.get("course_id")
+        source = data.get("external_doc_id")
+        purpose = data.get("purpose")
+        details = {
+            "expected_client_session_id": str(owner_id),
+            "actual_client_session_id": str(session.id) if session is not None else None,
+            "session_matches_demo_owner": session is not None and session.id == owner_id,
+            "course_is_SOA": course == "SOA",
+            "source_is_demo_soa_01": source == "demo-soa-01",
+            "purpose_is_KNOWLEDGE_QA": purpose == "KNOWLEDGE_QA",
+            "has_matching_consent": session is not None and has_consent(
+                session.id, "COURSE_DOCUMENTS", purpose, course,
+            ),
+        }
+        body = response.get_json()
+        if isinstance(body, dict):
+            body["demo_checks"] = details
+            response.set_data(app.json.dumps(body))
+        return response
 
 
 class DemoPortalAccess:
@@ -35,7 +68,9 @@ def main():
         raise SystemExit("Set DEMO_OWNER_ID to the client_session_id issued by POST /api/v1/client-sessions.") from None
 
     app = create_app({"PORTAL_ACCESS": DemoPortalAccess(owner_id)})
+    register_demo_diagnostics(app, owner_id)
     print("Local demo only: one owner, SOA, demo-soa-01. Real Portal access is not verified.")
+    print(f"Demo client_session_id: {owner_id}")
     app.run(host="127.0.0.1", port=8001, debug=False, use_reloader=False)
 
 

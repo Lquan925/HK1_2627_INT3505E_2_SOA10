@@ -80,4 +80,56 @@ Khi chạy Python trực tiếp, dùng cùng các lệnh `python -m flask --app 
 
 UUID mặc định được SQLAlchemy sinh khi insert; SQL trực tiếp phải cung cấp ID. ORM cập nhật `updated_at` qua `onupdate`, còn SQL trực tiếp phải tự cập nhật trường này.
 
+## Dùng Gemini với một API key
+
+Vào [Google AI Studio](https://aistudio.google.com/apikey), đăng nhập tài khoản Google,
+chọn **Create API key** và sao chép key vào file `.env` trên máy. Khi chạy Python,
+sửa `backend/.env`; khi chạy Docker Compose, sửa `.env` ở thư mục gốc. Nếu file
+đã tồn tại, sửa các dòng tương ứng, không chép đè toàn bộ cấu hình database.
+
+```dotenv
+GEMINI_API_KEY=<API key của bạn>
+LLM_PROVIDER=gemini
+LLM_API_KEY=
+LLM_MODEL=gemini-3.5-flash-lite
+EMBEDDING_PROVIDER=gemini
+EMBEDDING_API_KEY=
+EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSIONS=1536
+AI_REQUEST_TIMEOUT_SECONDS=60
+AI_MAX_RETRIES=2
+```
+
+Một `GEMINI_API_KEY` dùng cho chat, tóm tắt và embedding. Để trống `LLM_API_KEY`
+và `EMBEDDING_API_KEY` khi dùng key chung; nếu có giá trị, hai biến này được ưu
+tiên cho client tương ứng. Key chung chỉ được dùng khi provider là `gemini`.
+Giữ key trong backend, không điền vào Extension hoặc commit lên Git.
+
+`gemini-3.5-flash-lite` và `gemini-embedding-001` có Free Tier theo
+[bảng giá Google](https://ai.google.dev/gemini-api/docs/pricing/), có giới hạn
+theo model/project. Có thể đổi `LLM_MODEL` sang model Gemini hỗ trợ Structured
+Outputs mà tài khoản được phép dùng. Khi đổi provider/model/số chiều embedding,
+cần đồng bộ lại tài liệu để tạo vector cùng cấu hình mới.
+
+Từ `backend/`, kiểm tra cấu hình trước; lệnh đầu không gọi API. Lệnh thứ hai
+gửi hai câu hỏi và một văn bản SOA mẫu công khai để kiểm tra key, model và
+embedding, không đọc database hay tài liệu Portal:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/check_ai.py --check-only
+.\.venv\Scripts\python.exe scripts/check_ai.py --general --embedding --grounded
+```
+
+Với Docker, chạy từ thư mục gốc sau khi sửa `.env`:
+
+```sh
+docker compose up --build -d backend
+docker compose exec backend python scripts/check_ai.py --check-only
+docker compose exec backend python scripts/check_ai.py --general --embedding --grounded
+```
+
+Nếu chạy Python trực tiếp, khởi động lại backend sau khi thay `.env`. Kiểm tra
+cấu hình thành công chỉ xác nhận các trường đã đủ; cần chạy lệnh có cờ gọi API
+để xác minh key và quyền sử dụng model. Script không in API key.
+
 Mẫu factory/extension dựa trên [Flask Application Factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) và [Flask-Migrate](https://flask-migrate.readthedocs.io/en/latest/).
