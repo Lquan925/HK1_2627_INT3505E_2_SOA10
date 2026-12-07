@@ -29,6 +29,9 @@ def get_config() -> dict:
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     return {
         "SECRET_KEY": os.getenv("SECRET_KEY") or None,
+        # JWT chỉ là lớp vận chuyển Bearer; phiên vẫn được kiểm tra trong database.
+        "JWT_SECRET": os.getenv("JWT_SECRET") or os.getenv("SECRET_KEY") or None,
+        "JWT_TTL_SECONDS": int(os.getenv("JWT_TTL_SECONDS", "900")),
         "LOCAL_DEMO_ENABLED": os.getenv("LOCAL_DEMO_ENABLED", "").lower() == "true",
         "LOCAL_DEMO_OWNER_ID": os.getenv("LOCAL_DEMO_OWNER_ID", ""),
         "LOCAL_DEMO_COURSE_IDS": os.getenv("LOCAL_DEMO_COURSE_IDS", ""),
