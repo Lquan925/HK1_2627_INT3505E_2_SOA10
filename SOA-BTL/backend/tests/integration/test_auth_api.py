@@ -192,3 +192,91 @@ def test_unknown_path_uses_common_error_format(api_client):
     assert body["error_code"] == "NOT_FOUND"
     assert "message" in body
     assert "details" in body
+
+
+def bearer(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_session_response_includes_bearer_jwt(api_client):
+    _, body = create_session(api_client)
+
+    assert body["token_type"] == "Bearer"
+    assert body["access_token"].count(".") == 2
+    # Opaque token vẫn được trả để client cũ tiếp tục dùng.
+    assert body["session_token"]
+
+
+def test_bearer_token_authorizes_requests(api_client):
+    _, body = create_session(api_client)
+
+    response = api_client.get("/api/v1/consents", headers=bearer(body["access_token"]))
+    assert response.status_code == 200
+    assert response.get_json() == []
+
+
+def test_bearer_token_is_accepted_for_consent_write(api_client):
+    _, body = create_session(api_client)
+    headers = {**bearer(body["access_token"]), "Content-Type": "application/json"}
+
+    put = api_client.put("/api/v1/consents", json=grant_payload(), headers=headers)
+    assert put.status_code == 200
+    assert put.get_json()["is_granted"] is True
+
+
+def test_revoked_session_blocks_still_valid_jwt(api_client):
+    _, body = create_session(api_client)
+    headers = bearer(body["access_token"])
+
+    assert api_client.get("/api/v1/consents", headers=headers).status_code == 200
+    assert api_client.delete(
+        "/api/v1/client-sessions/current", headers=bearer(body["access_token"])
+    ).status_code == 204
+
+    # JWT còn hạn nhưng phiên đã thu hồi: phải bị chặn.
+    assert api_client.get("/api/v1/consents", headers=headers).status_code == 401
+
+
+def test_expired_session_blocks_jwt(api_client):
+    token = "expired-jwt-session-token"
+    now = datetime.now(timezone.utc)
+    session = ClientSession(
+        token_hash=hash_token(token),
+        created_at=now - timedelta(hours=2),
+        expires_at=now - timedelta(hours=1),
+    )
+    db.session.add(session)
+    db.session.commit()
+
+    from student_assistant.shared import jwt as jwt_module
+    from student_assistant.shared.auth import jwt_secret
+
+    access_token = jwt_module.encode(session.id, now + timedelta(minutes=10), jwt_secret())
+    assert api_client.get("/api/v1/consents", headers=bearer(access_token)).status_code == 401
+
+
+def test_forged_jwt_is_rejected(api_client):
+    _, body = create_session(api_client)
+    header, payload, _ = body["access_token"].split(".")
+    forged = f"{header}.{payload}.deadbeef"
+    assert api_client.get("/api/v1/consents", headers=bearer(forged)).status_code == 401
+
+
+def test_conflicting_bearer_and_opaque_headers_return_400(api_client):
+    _, body = create_session(api_client)
+    response = api_client.get(
+        "/api/v1/consents",
+        headers={
+            "Authorization": f"Bearer {body['access_token']}",
+            "X-Session-Token": "a-different-token",
+        },
+    )
+    assert response.status_code == 400
+    assert response.get_json()["details"] == {"error": "AMBIGUOUS_SESSION_TOKEN"}
+
+
+def test_opaque_token_still_works_alongside_bearer(api_client):
+    _, body = create_session(api_client)
+    response = api_client.get("/api/v1/consents", headers={HEADER: body["session_token"]})
+    assert response.status_code == 200
+    assert response.get_json() == []
