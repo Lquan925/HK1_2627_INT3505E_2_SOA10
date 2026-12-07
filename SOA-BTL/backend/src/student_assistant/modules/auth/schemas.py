@@ -84,13 +84,21 @@ def parse_update_consent(payload: dict) -> dict:
     }
 
 
-def serialize_session(session: ClientSession, token: str) -> dict:
-    """ClientSessionResponse; token chỉ trả một lần lúc tạo phiên."""
-    return {
+def serialize_session(session: ClientSession, token: str, access_token: str | None = None) -> dict:
+    """ClientSessionResponse; token chỉ trả một lần lúc tạo phiên.
+
+    ``access_token`` là JWT Bearer tuỳ chọn; ``session_token`` opaque vẫn được trả
+    để client cũ tiếp tục dùng ``X-Session-Token``.
+    """
+    body = {
         "client_session_id": str(session.id),
         "session_token": token,
         "expires_at": session.expires_at.isoformat(),
     }
+    if access_token is not None:
+        body["access_token"] = access_token
+        body["token_type"] = "Bearer"
+    return body
 
 
 def serialize_consent(consent: DataConsent, course_ids: list[str]) -> dict:

@@ -3,7 +3,7 @@
 from flask import Blueprint, g, jsonify
 
 from . import schemas, service
-from ...shared.auth import current_owner_id, require_session
+from ...shared.auth import current_owner_id, issue_access_token, require_session
 from ...shared.validation import json_object
 
 sessions_bp = Blueprint("client_sessions", __name__)
@@ -12,9 +12,13 @@ consents_bp = Blueprint("consents", __name__)
 
 @sessions_bp.post("")
 def create_client_session():
-    """Cấp phiên ẩn danh mới; không cần token (security: [] trong đặc tả)."""
+    """Cấp phiên ẩn danh mới; không cần token (security: [] trong đặc tả).
+
+    Trả kèm ``access_token`` (JWT Bearer) khi đã cấu hình ``JWT_SECRET``; token
+    opaque ``session_token`` giữ nguyên cho client cũ.
+    """
     session, token = service.create_client_session()
-    return jsonify(schemas.serialize_session(session, token)), 201
+    return jsonify(schemas.serialize_session(session, token, issue_access_token(session))), 201
 
 
 @sessions_bp.delete("/current")
