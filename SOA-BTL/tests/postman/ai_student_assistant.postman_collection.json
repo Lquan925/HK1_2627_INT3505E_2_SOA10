@@ -1,0 +1,800 @@
+{
+  "info": {
+    "_postman_id": "a7f3e4b8-5e1c-4a9b-8d2e-91c8f10a2026",
+    "name": "AI Student Assistant - Integration E2E (Full 22 APIs)",
+    "description": "Bộ request kiểm thử tích hợp theo hợp đồng OpenAPI v2.0.0 cho toàn bộ các luồng nghiệp vụ: Auth & Consents (UC02), Documents Sync/Search/Summarize (UC04-05), Chat GENERAL & RAG (UC03), Grade Planning (UC08-09), Quiz Review & Comment Suggestions (UC06-07), và Learning Analyses (UC10). Chạy trực tiếp trên http://127.0.0.1:8000 với Gemini + LOCAL_DEMO_ENABLED=true.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "session_a_token",
+      "value": "integration-test-token-session-a",
+      "type": "string"
+    },
+    {
+      "key": "session_b_token",
+      "value": "integration-test-token-session-b",
+      "type": "string"
+    },
+    {
+      "key": "demo_course_id",
+      "value": "7040",
+      "type": "string"
+    },
+    {
+      "key": "demo_doc_id",
+      "value": "eba1aa66-a675-46e5-995f-b1dabd0210fb",
+      "type": "string"
+    },
+    {
+      "key": "demo_chunk_id",
+      "value": "1b14d254-24a2-47fc-bfa9-8358c269cd74",
+      "type": "string"
+    },
+    {
+      "key": "grade_goal_id",
+      "value": "f30d8a4c-9696-55f8-9b41-e830491164f0",
+      "type": "string"
+    },
+    {
+      "key": "chat_session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "general_session_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_grade_goal_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_review_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "created_analysis_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth & Consents (UC02)",
+      "item": [
+        {
+          "name": "GET /consents (Missing Token -> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        },
+        {
+          "name": "POST /client-sessions (Create Anonymous Session -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.test('Has client_session_id & session_token', () => {",
+                  "  pm.expect(data.client_session_id).to.be.a('string');",
+                  "  pm.expect(data.session_token.length).to.be.at.least(32);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/client-sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "client-sessions"]
+            }
+          }
+        },
+        {
+          "name": "GET /consents (Session A -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        },
+        {
+          "name": "PUT /consents (Grant COURSE_DOCUMENTS KNOWLEDGE_QA for 7040 -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('is_granted is true', () => pm.expect(pm.response.json().is_granted).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\"INT3306\", \"INT2203\", \"7040\"]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "consents"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Documents - Sync, Search & Summarize (CN 1a & CN 4)",
+      "item": [
+        {
+          "name": "POST /documents/sync (Sync Demo Doc Course 7040 -> 200/201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 or 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "const doc = pm.response.json();",
+                  "pm.test('Status is INDEXED', () => pm.expect(doc.index_status).to.eql('INDEXED'));",
+                  "pm.collectionVariables.set('demo_doc_id', doc.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"7040\",\n  \"external_doc_id\": \"1001\",\n  \"title\": \"Tài liệu thực hành SOA - Thư viện Sao Mai\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"source_revision\": \"search-rag-demo-v1\",\n  \"sections\": [\n    {\n      \"location_label\": \"Mục 7 - Quy tắc mượn và phí minh họa\",\n      \"text\": \"QUY TẮC MƯỢN VÀ PHÍ MINH HỌA\\nChỉ trong ví dụ Thư viện Sao Mai, mỗi sinh viên được mượn tối đa 4 cuốn cùng lúc, thời hạn mỗi lượt là 14 ngày. Có thể gia hạn một lần thêm 7 ngày nếu sách chưa bị người khác đặt trước. Mã quy tắc mượn là LOAN-14.\\nPhí quá hạn minh họa là 2.000 đồng cho mỗi cuốn trong mỗi ngày trễ, tối đa 40.000 đồng cho một cuốn trong một lượt mượn. Ví dụ, trễ 3 ngày với 2 cuốn thì phí là 12.000 đồng. Thời gian gián đoạn hệ thống được xác nhận sẽ được loại khỏi số ngày tính phí.\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/sync",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "sync"]
+            }
+          }
+        },
+        {
+          "name": "GET /documents (List Consented Documents -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns non-empty list', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents?course_id={{demo_course_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents"],
+              "query": [
+                { "key": "course_id", "value": "{{demo_course_id}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "[CN 1a] GET /documents/search (Semantic Search -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const hits = pm.response.json();",
+                  "pm.test('Returns relevant chunks', () => pm.expect(hits.length).to.be.above(0));",
+                  "if (hits.length > 0) pm.collectionVariables.set('demo_chunk_id', hits[0].chunk_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/search?query=Thư viện Sao Mai mượn tối đa&course_id={{demo_course_id}}&document_id={{demo_doc_id}}&limit=3",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "search"],
+              "query": [
+                { "key": "query", "value": "Thư viện Sao Mai mượn tối đa" },
+                { "key": "course_id", "value": "{{demo_course_id}}" },
+                { "key": "document_id", "value": "{{demo_doc_id}}" },
+                { "key": "limit", "value": "3" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /documents/{document_id}/chunks/{chunk_id} (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Contains chunk content', () => pm.expect(pm.response.json().content).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/{{demo_doc_id}}/chunks/{{demo_chunk_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "{{demo_doc_id}}", "chunks", "{{demo_chunk_id}}"]
+            }
+          }
+        },
+        {
+          "name": "[CN 4] POST /documents/summarize (Summarize with Citations -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has summary and citations', () => {",
+                  "  pm.expect(body.summary).to.be.a('string');",
+                  "  pm.expect(body.citations.length).to.be.above(0);",
+                  "  pm.expect(body.message_id).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"document_id\": \"{{demo_doc_id}}\",\n  \"detail_level\": \"SHORT\",\n  \"topic\": \"Quy tắc mượn sách\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/documents/summarize",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "documents", "summarize"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Chat GENERAL & Course RAG (CN 1b & CN 2)",
+      "item": [
+        {
+          "name": "POST /chat/sessions (Create COURSE_CONTEXT Session -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('chat_session_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"COURSE_CONTEXT\",\n  \"course_id\": \"{{demo_course_id}}\",\n  \"course_name\": \"Kiến trúc hướng dịch vụ\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions"]
+            }
+          }
+        },
+        {
+          "name": "[CN 1b] POST /chat/sessions/{id}/messages (RAG with Citations -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const msg = pm.response.json();",
+                  "pm.test('ANSWERED with citations', () => {",
+                  "  pm.expect(msg.answer_status).to.eql('ANSWERED');",
+                  "  pm.expect(msg.has_external_knowledge).to.eql(false);",
+                  "  pm.expect(msg.citations.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Trong ví dụ Thư viện Sao Mai, mỗi sinh viên được mượn tối đa bao nhiêu cuốn và thời hạn bao nhiêu ngày?\",\n  \"document_ids\": [\"{{demo_doc_id}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
+            }
+          }
+        },
+        {
+          "name": "GET /chat/sessions/{id}/messages (Chat History -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has at least 2 messages', () => pm.expect(pm.response.json().length).to.be.at.least(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
+            }
+          }
+        },
+        {
+          "name": "POST /chat/sessions (Create GENERAL Session -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('general_session_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"GENERAL\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions"]
+            }
+          }
+        },
+        {
+          "name": "[CN 2] POST /chat/sessions/{id}/messages (GENERAL LLM Knowledge -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const msg = pm.response.json();",
+                  "pm.test('External knowledge flagged without citations', () => {",
+                  "  pm.expect(msg.has_external_knowledge).to.eql(true);",
+                  "  pm.expect(msg.citations).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Giải thích ngắn gọn kiến trúc Microservices trong 3 ý.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{general_session_id}}/messages",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "chat", "sessions", "{{general_session_id}}", "messages"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Grade Planning (CN 5 - UC08, UC09)",
+      "item": [
+        {
+          "name": "GET /grade-goals (List Goals -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals"]
+            }
+          }
+        },
+        {
+          "name": "[CN 5] POST /grade-goals/{goal_id}/calculate (Feasible -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Goal is feasible', () => pm.expect(body.is_feasible).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Giữa kỳ\",\n      \"weight_percent\": 40,\n      \"max_score\": 10,\n      \"earned_score\": 8.5,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+            }
+          }
+        },
+        {
+          "name": "POST /grade-goals/{goal_id}/calculate (Infeasible -> is_feasible=false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Goal is infeasible', () => pm.expect(pm.response.json().is_feasible).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Thành phần đã chấm\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": 4.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 40,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+            }
+          }
+        },
+        {
+          "name": "POST /grade-goals/{goal_id}/calculate (Invalid Weights -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('INVALID_GRADE_WEIGHTS', () => pm.expect(pm.response.json().error_code).to.eql('INVALID_GRADE_WEIGHTS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Giữa kỳ\",\n      \"weight_percent\": 30,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Quiz Review & Comment Suggestions (CN 3 - UC06, UC07)",
+      "item": [
+        {
+          "name": "[CN 3] POST /quiz-reviews (Evaluate Quiz & Persist -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json();",
+                  "pm.test('Review persisted with items', () => {",
+                  "  pm.expect(data.id).to.be.a('string');",
+                  "  pm.expect(data.assessment_status).to.eql('COMPLETE');",
+                  "  pm.expect(data.items.length).to.be.above(0);",
+                  "});",
+                  "pm.collectionVariables.set('created_review_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"external_quiz_id\": \"quiz-demo-01\",\n  \"quiz_title\": \"Quiz 1 SOA\",\n  \"quiz_status\": \"GRADED\",\n  \"data_source\": \"PORTAL\",\n  \"is_complete_attempt\": true,\n  \"portal_official_score\": 0.5,\n  \"portal_max_score\": 1.0,\n  \"items\": [\n    {\n      \"question_number\": 1,\n      \"question_type\": \"ESSAY\",\n      \"question_text\": \"Vai trò API Gateway trong Microservices?\",\n      \"student_answer\": \"Định tuyến và xác thực request.\",\n      \"correct_answer_or_rubric\": \"Nêu đủ 2 ý: định tuyến (0.5đ) và xác thực (0.5đ).\",\n      \"official_points\": 0.5,\n      \"max_points\": 1.0\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/quiz-reviews",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "quiz-reviews"]
+            }
+          }
+        },
+        {
+          "name": "GET /quiz-reviews/{review_id} (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns saved review', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('created_review_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "quiz-reviews", "{{created_review_id}}"]
+            }
+          }
+        },
+        {
+          "name": "POST /quiz-reviews/{review_id}/comment-suggestions (UC07 -> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has suggested_content', () => pm.expect(pm.response.json().suggested_content).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"REQUEST_REGRADE\",\n  \"tone\": \"FORMAL\",\n  \"question_numbers\": [1],\n  \"student_note\": \"Em đã nêu đủ cả ý định tuyến và xác thực ạ.\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}/comment-suggestions",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "quiz-reviews", "{{created_review_id}}", "comment-suggestions"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Learning Analyses / Recommendations (UC10)",
+      "item": [
+        {
+          "name": "POST /learning-analyses (Analyze & Recommend -> 201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns recommendations', () => pm.expect(body.recommendations.length).to.be.above(0));",
+                  "pm.collectionVariables.set('created_analysis_id', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"focus_topic\": \"API Gateway\",\n  \"evidence\": [\n    {\n      \"external_quiz_id\": \"quiz-demo-01\",\n      \"question_number\": 1,\n      \"topic_name\": \"API Gateway\",\n      \"question_text\": \"Vai trò API Gateway trong Microservices?\",\n      \"student_answer\": \"Định tuyến và xác thực request.\",\n      \"official_points\": 0.5,\n      \"max_points\": 1.0,\n      \"data_source\": \"PORTAL\"\n    }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/learning-analyses",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "learning-analyses"]
+            }
+          }
+        },
+        {
+          "name": "GET /learning-analyses/{analysis_id} (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns saved analysis', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('created_analysis_id')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/learning-analyses/{{created_analysis_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "learning-analyses", "{{created_analysis_id}}"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
