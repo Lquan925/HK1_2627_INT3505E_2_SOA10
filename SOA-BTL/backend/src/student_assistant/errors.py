@@ -27,7 +27,8 @@ def bad_request(message: str, details=None) -> ApiError:
 
 
 def unauthorized(
-    message: str = "Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token.", details=None
+    message: str = "Thiếu, sai, hết hạn hoặc bị thu hồi token phiên (Bearer hoặc X-Session-Token).",
+    details=None,
 ) -> ApiError:
     return ApiError(401, "UNAUTHORIZED", message, details)
 

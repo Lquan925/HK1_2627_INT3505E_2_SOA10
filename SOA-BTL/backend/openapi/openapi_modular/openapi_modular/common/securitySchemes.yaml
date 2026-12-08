@@ -2,5 +2,13 @@ sessionAuth:
   type: apiKey
   in: header
   name: X-Session-Token
-  description: Opaque token ngẫu nhiên do Backend cấp. Chỉ truyền qua HTTPS ngoài môi trường local; không ghi log
-    token, không truyền trong URL. Không phải token Portal hoặc JWT.
+  description: Opaque token ngẫu nhiên do Backend cấp, dùng song song với bearerAuth. Chỉ truyền qua HTTPS
+    ngoài môi trường local; không ghi log token, không truyền trong URL. Không phải token Portal. Đây là
+    token opaque, không phải JWT.
+bearerAuth:
+  type: http
+  scheme: bearer
+  bearerFormat: JWT
+  description: JWT HS256 do Backend cấp trong access_token của POST /client-sessions. Chứa sub là
+    client_session_id và hết hạn ngắn (mặc định 15 phút). Backend vẫn kiểm tra phiên trong database,
+    nên thu hồi phiên chặn cả JWT còn hạn. Không phải token Portal hoặc JWT của nhà cung cấp AI.

@@ -17,6 +17,9 @@ from student_assistant.extensions import db
 
 MIGRATIONS = str(Path(__file__).resolve().parents[1] / "migrations")
 
+# Secret cố định cho test JWT; 32 byte trở lên để bật nhánh Bearer.
+JWT_SECRET = "test-jwt-secret-key-0123456789abcdef"
+
 
 def _test_database_url() -> str | sa.URL | None:
     """Đọc cấu hình PostgreSQL cho kiểm thử, hỗ trợ cả URL và các biến rời."""
@@ -53,6 +56,7 @@ def postgres_app():
             {
                 "TESTING": True,
                 "SQLALCHEMY_DATABASE_URI": url,
+                "JWT_SECRET": JWT_SECRET,
                 "SQLALCHEMY_ENGINE_OPTIONS": {
                     "connect_args": {"options": f"-csearch_path={schema},public"},
                 },

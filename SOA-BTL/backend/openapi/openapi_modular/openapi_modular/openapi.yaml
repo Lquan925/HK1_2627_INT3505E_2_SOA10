@@ -30,6 +30,7 @@ tags:
   description: Hợp đồng dự kiến cho phân tích kết quả học tập và đề xuất nội dung ôn tập (UC10).
 security:
 - sessionAuth: []
+- bearerAuth: []
 paths:
   /client-sessions:
     $ref: ./paths/client-sessions.yaml#/~1client-sessions
@@ -71,6 +72,8 @@ components:
   securitySchemes:
     sessionAuth:
       $ref: ./common/securitySchemes.yaml#/sessionAuth
+    bearerAuth:
+      $ref: ./common/securitySchemes.yaml#/bearerAuth
   responses:
     UnauthorizedError:
       $ref: ./common/responses.yaml#/UnauthorizedError

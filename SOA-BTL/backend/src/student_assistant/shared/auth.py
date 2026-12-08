@@ -2,21 +2,32 @@
 
 Token phiên là chuỗi ngẫu nhiên do Backend cấp; chỉ hash SHA-256 được lưu. Mọi
 truy vấn dữ liệu phải lọc theo owner của phiên hiện tại.
+
+Hai định dạng vận chuyển được chấp nhận song song:
+
+- ``Authorization: Bearer <JWT>`` — JWT HS256 ngắn hạn, ``sub`` là session id.
+- ``X-Session-Token: <opaque token>`` — token gốc, vẫn giữ để tương thích.
+
+JWT không thay thế việc kiểm tra phiên trong database: sau khi xác minh chữ ký,
+``find_active_session_by_id`` vẫn loại phiên đã thu hồi hoặc hết hạn.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from hashlib import sha256
 from uuid import UUID
 
 import sqlalchemy as sa
-from flask import g, request
+from flask import current_app, g, request
 
-from ..errors import forbidden, unauthorized
+from ..errors import bad_request, forbidden, unauthorized
 from ..extensions import db
 from ..modules.auth.models import ClientSession, ConsentCourse, DataConsent
+from . import jwt
 
 SESSION_HEADER = "X-Session-Token"
+AUTHORIZATION_HEADER = "Authorization"
+BEARER_PREFIX = "bearer "
 
 
 def hash_token(token: str) -> str:
@@ -50,11 +61,73 @@ def is_active_session(owner_id: UUID) -> bool:
     """Recheck expiry/revocation in SQL after a provider or source-access call."""
     if not isinstance(owner_id, UUID):
         return False
-    return db.session.scalar(sa.select(ClientSession.id).where(
+    return find_active_session_by_id(owner_id) is not None
+
+
+def find_active_session_by_id(owner_id: UUID) -> ClientSession | None:
+    """Phiên còn hiệu lực theo id; dùng cho JWT sau khi xác minh chữ ký."""
+    if not isinstance(owner_id, UUID):
+        return None
+    return db.session.scalar(sa.select(ClientSession).where(
         ClientSession.id == owner_id,
         ClientSession.revoked_at.is_(None),
         ClientSession.expires_at > _utcnow(),
-    )) is not None
+    ).execution_options(populate_existing=True))
+
+
+def jwt_secret() -> str | None:
+    """Secret dùng ký JWT; chỉ bật Bearer khi secret đủ dài."""
+    secret = current_app.config.get("JWT_SECRET")
+    return secret if jwt.secret_is_usable(secret) else None
+
+
+def bearer_enabled() -> bool:
+    return jwt_secret() is not None
+
+
+def read_session_token() -> str | None:
+    """Chọn token từ ``Authorization: Bearer`` hoặc ``X-Session-Token``.
+
+    Gửi cả hai header với giá trị khác nhau là mập mờ, nên bị từ chối thay vì
+    đoán ý client.
+    """
+    authorization = (request.headers.get(AUTHORIZATION_HEADER) or "").strip()
+    legacy = (request.headers.get(SESSION_HEADER) or "").strip()
+    bearer = authorization[len(BEARER_PREFIX):].strip() if authorization.lower().startswith(BEARER_PREFIX) else ""
+
+    if bearer and legacy and bearer != legacy:
+        raise bad_request(
+            "Chỉ gửi một trong Authorization: Bearer hoặc X-Session-Token, không gửi hai giá trị khác nhau.",
+            {"error": "AMBIGUOUS_SESSION_TOKEN"},
+        )
+    return bearer or legacy or None
+
+
+def resolve_session(token: str | None) -> ClientSession | None:
+    """Xác định phiên từ JWT hoặc token opaque; cả hai đều phải còn hiệu lực trong DB."""
+    if not isinstance(token, str) or not token or len(token) > jwt.MAX_TOKEN_LENGTH:
+        return None
+    secret = jwt_secret()
+    if secret is not None and token.count(".") == 2:
+        try:
+            claims = jwt.decode(token, secret)
+        except jwt.JwtError:
+            return None
+        return find_active_session_by_id(claims["session_id"])
+    return find_active_session(token)
+
+
+def issue_access_token(session: ClientSession) -> str | None:
+    """JWT ngắn hạn cho cùng phiên; ``None`` khi chưa cấu hình secret."""
+    secret = jwt_secret()
+    if secret is None:
+        return None
+    ttl_seconds = int(current_app.config.get("JWT_TTL_SECONDS") or 900)
+    expires_at = min(
+        session.expires_at,
+        _utcnow().replace(microsecond=0) + timedelta(seconds=max(ttl_seconds, 60)),
+    )
+    return jwt.encode(session.id, expires_at, secret)
 
 
 def require_session(view):
@@ -62,8 +135,7 @@ def require_session(view):
 
     @wraps(view)
     def wrapper(*args, **kwargs):
-        token = request.headers.get(SESSION_HEADER, "").strip()
-        session = find_active_session(token)
+        session = resolve_session(read_session_token())
         if session is None:
             raise unauthorized()
         g.client_session = session
