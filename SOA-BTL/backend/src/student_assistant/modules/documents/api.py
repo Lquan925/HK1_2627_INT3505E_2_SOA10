@@ -5,6 +5,7 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from ...errors import ApiError
 from ...extensions import db
+from ...shared.auth import read_session_token
 from . import repository, schemas, service, summary
 from .dependencies import require_dependency
 from .errors import DocumentError
@@ -15,8 +16,7 @@ bp = Blueprint("documents", __name__)
 
 @bp.before_request
 def authenticate():
-    token = request.headers.get("X-Session-Token")
-    owner = require_dependency("DOCUMENT_AUTH").authenticate(token) if token else None
+    owner = require_dependency("DOCUMENT_AUTH").authenticate(read_session_token())
     if owner is None:
         raise service.invalid_session()
     g.client_session_id = owner

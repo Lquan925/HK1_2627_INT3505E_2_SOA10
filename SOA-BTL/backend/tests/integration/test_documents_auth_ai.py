@@ -259,3 +259,37 @@ def test_default_document_auth_rejects_inactive_tokens(document_stack, state):
     response = stack.client.get(DOCS, headers=stack.headers)
     assert response.status_code == 401 and response.json["error_code"] == "INVALID_SESSION"
     assert stack.state.calls == []
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def owner_jwt(stack):
+    from student_assistant.shared import jwt as jwt_module
+
+    stack.app.config["JWT_SECRET"] = "test-jwt-secret-key-0123456789abcdef"
+    return jwt_module.encode(
+        stack.owner, datetime.now(timezone.utc) + timedelta(minutes=10), stack.app.config["JWT_SECRET"]
+    )
+
+
+def test_bearer_jwt_authorizes_documents_when_session_is_valid(document_stack):
+    stack = document_stack
+    auth = bearer(owner_jwt(stack))
+    response = stack.client.post(DOCS + "/sync", json=PAYLOAD, headers=auth)
+    assert response.status_code == 201, response.json
+    assert response.json["index_status"] == "INDEXED"
+    listed = stack.client.get(DOCS, headers=auth)
+    assert listed.status_code == 200 and [doc["id"] for doc in listed.json] == [response.json["id"]]
+
+
+def test_revoked_session_blocks_still_valid_bearer_jwt_for_documents(document_stack):
+    stack = document_stack
+    auth = bearer(owner_jwt(stack))
+    assert stack.client.get(DOCS, headers=auth).status_code == 200
+    with stack.app.app_context():
+        db.session.get(ClientSession, stack.owner).revoked_at = datetime.now(timezone.utc)
+        db.session.commit()
+    response = stack.client.get(DOCS, headers=auth)
+    assert response.status_code == 401 and response.json["error_code"] == "INVALID_SESSION"

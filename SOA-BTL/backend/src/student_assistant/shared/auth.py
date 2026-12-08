@@ -123,8 +123,12 @@ def issue_access_token(session: ClientSession) -> str | None:
     if secret is None:
         return None
     ttl_seconds = int(current_app.config.get("JWT_TTL_SECONDS") or 900)
+    session_expiry = session.expires_at
+    if session_expiry.tzinfo is None:
+        # SQLite không giữ offset; giá trị lưu theo UTC như ``_utcnow``.
+        session_expiry = session_expiry.replace(tzinfo=timezone.utc)
     expires_at = min(
-        session.expires_at,
+        session_expiry,
         _utcnow().replace(microsecond=0) + timedelta(seconds=max(ttl_seconds, 60)),
     )
     return jwt.encode(session.id, expires_at, secret)

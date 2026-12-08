@@ -17,6 +17,7 @@ from student_assistant.shared.auth import hash_token
 
 CHAT = "/api/v1/chat/sessions"
 HEADER = "X-Session-Token"
+JWT_SECRET = "test-jwt-secret-key-0123456789abcdef"
 
 
 class PortalStub:
@@ -73,6 +74,17 @@ def new_owner(client):
 
 def headers(token):
     return {HEADER: token}
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def new_bearer_owner(app, client):
+    app.config["JWT_SECRET"] = JWT_SECRET
+    response = client.post("/api/v1/client-sessions")
+    assert response.status_code == 201, response.json
+    return bearer(response.json["access_token"]), UUID(response.json["client_session_id"])
 
 
 def new_chat(client, token, **values):
@@ -247,3 +259,39 @@ def test_another_owners_consent_cannot_unlock_history(integrated_app):
     path, _ = source_history(integrated_app, client, token, owner)
     consent(client, other_token, all_courses=True)
     assert client.get(path, headers=headers(token)).status_code == 403
+
+
+def test_bearer_jwt_authorizes_chat_and_persisted_history(integrated_app):
+    client = integrated_app.test_client()
+    auth, owner = new_bearer_owner(integrated_app, client)
+    created = client.post(CHAT, json={"mode": "GENERAL"}, headers=auth)
+    assert created.status_code == 201, created.json
+    listed = client.get(CHAT, headers=auth)
+    assert listed.status_code == 200 and listed.json == [created.json]
+    history = client.get(f'{CHAT}/{created.json["id"]}/messages', headers=auth)
+    assert history.status_code == 200 and history.json == []
+    with integrated_app.app_context():
+        assert db.session.get(ClientSession, owner) is not None
+
+
+def test_revoked_session_blocks_still_valid_bearer_jwt(integrated_app):
+    client = integrated_app.test_client()
+    auth, _ = new_bearer_owner(integrated_app, client)
+    assert client.get(CHAT, headers=auth).status_code == 200
+    assert client.delete("/api/v1/client-sessions/current", headers=auth).status_code == 204
+    assert client.get(CHAT, headers=auth).status_code == 401
+
+
+def test_forged_bearer_jwt_is_rejected_by_chat(integrated_app):
+    client = integrated_app.test_client()
+    auth, _ = new_bearer_owner(integrated_app, client)
+    header, payload, _ = auth["Authorization"].removeprefix("Bearer ").split(".")
+    assert client.get(CHAT, headers=bearer(f"{header}.{payload}.deadbeef")).status_code == 401
+
+
+def test_conflicting_bearer_and_opaque_headers_return_400_for_chat(integrated_app):
+    client = integrated_app.test_client()
+    auth, _ = new_bearer_owner(integrated_app, client)
+    response = client.get(CHAT, headers={**auth, HEADER: "a-different-token"})
+    assert response.status_code == 400
+    assert response.json["details"] == {"error": "AMBIGUOUS_SESSION_TOKEN"}

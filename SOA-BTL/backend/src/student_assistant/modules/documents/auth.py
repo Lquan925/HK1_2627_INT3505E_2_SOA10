@@ -5,12 +5,12 @@ from uuid import UUID
 from sqlalchemy.sql import ColumnElement
 
 from ...integrations.portal import require_portal_access
-from ...shared.auth import consent_clause, find_active_session, is_active_session
+from ...shared.auth import consent_clause, is_active_session, resolve_session
 
 
 class DocumentAuthAdapter:
     def authenticate(self, token: str | None) -> UUID | None:
-        session = find_active_session(token)
+        session = resolve_session(token)
         return None if session is None else session.id
 
     def is_active(self, owner_id: UUID) -> bool:

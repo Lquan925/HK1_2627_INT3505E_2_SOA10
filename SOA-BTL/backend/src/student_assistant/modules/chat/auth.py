@@ -5,12 +5,12 @@ from uuid import UUID
 from sqlalchemy.sql import ColumnElement
 
 from ...integrations.portal import require_portal_access
-from ...shared.auth import consent_clause, find_active_session
+from ...shared.auth import consent_clause, resolve_session
 
 
 class ChatAuthAdapter:
-    def authenticate(self, token: str) -> UUID | None:
-        session = find_active_session(token)
+    def authenticate(self, token: str | None) -> UUID | None:
+        session = resolve_session(token)
         return None if session is None else session.id
 
     def consent_clause(self, owner_id: UUID, course_id: str, purpose: str) -> ColumnElement[bool]:
