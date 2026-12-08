@@ -88,7 +88,7 @@ def register_error_handlers(app: Flask) -> None:
         )
         response.status_code = status_code
         if status_code == 401:
-            response.headers["WWW-Authenticate"] = "X-Session-Token"
+            response.headers["WWW-Authenticate"] = "Bearer, X-Session-Token"
         return response
 
     @app.errorhandler(Exception)

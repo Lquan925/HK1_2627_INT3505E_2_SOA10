@@ -102,3 +102,25 @@ test('grade planning, quiz review, comment suggestion and learning analysis rout
   assert.equal(buildApiRequest(undefined, {path: '/learning-analyses', method: 'POST', body: {}}).method, 'POST');
   assert.equal(buildApiRequest(undefined, {path: `/learning-analyses/${id}`}).method, 'GET');
 });
+
+test('Bearer JWT transport uses Authorization header, blocks unprivileged refresh route and redacts JWT', async () => {
+  const jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI1YjI2OTgzYy01MjljLTRkODAtOGQxYS00MGU2ZGUwNDU5NjYiLCJleHAiOjE5OTk5OTk5OTl9.signature_part_123';
+  assert.throws(() => buildApiRequest(undefined, {path: '/client-sessions/current/token', method: 'POST'}), ApiClientError);
+  assert.equal(buildApiRequest(undefined, {path: '/client-sessions/current/token', method: 'POST'}, {allowTokenRefresh: true}).tokenRefresh, true);
+
+  let captured;
+  await requestApi({path: '/consents'}, {
+    token, accessToken: jwt,
+    fetchImpl: async (_url, options) => { captured = options; return json([]); },
+  });
+  assert.equal(captured.headers['Authorization'], `Bearer ${jwt}`);
+  assert.equal(captured.headers['X-Session-Token'], undefined);
+
+  await assert.rejects(
+    requestApi({path: '/consents'}, {
+      token, accessToken: jwt,
+      fetchImpl: async () => json({error_code: 'UNAUTHORIZED', message: `Leaked ${jwt}`}, 401),
+    }),
+    error => error.status === 401 && !error.message.includes(jwt),
+  );
+});

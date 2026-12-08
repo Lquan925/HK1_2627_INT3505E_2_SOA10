@@ -107,3 +107,42 @@ test('forgetting Portal aborts in-flight backend upload and reports uncertain mu
   assert.equal((await handler({type:'PORTAL_FORGET'},sender)).ok,true);
   const result=await syncing;assert.equal(result.error.error_code,'API_CANCELLED');assert.equal(result.error.uncertain,true);
 });
+
+function makeJwt(expSeconds) {
+  const b64 = obj => btoa(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${b64({alg: 'HS256', typ: 'JWT'})}.${b64({sub: id, iss: 'ai-student-assistant', exp: expSeconds})}.test_signature_123456`;
+}
+
+test('CONNECT uses Bearer JWT and proactively refreshes expired access_token once with session_token', async () => {
+  const expiredJwt = makeJwt(Math.floor(Date.now() / 1000) - 10);
+  const freshJwt = makeJwt(Math.floor(Date.now() / 1000) + 900);
+  let refreshCalls = 0;
+  const seenAuth = [];
+  const {handler} = fixture(async (url, options) => {
+    if (url.endsWith('/client-sessions') && options.method === 'POST') {
+      return json({client_session_id: id, session_token: token, access_token: expiredJwt, token_type: 'Bearer', expires_at: '2026-12-31T00:00:00Z'}, 201);
+    }
+    if (url.endsWith('/client-sessions/current/token')) {
+      refreshCalls += 1;
+      assert.equal(options.headers['X-Session-Token'], token);
+      assert.equal(options.headers['Authorization'], undefined);
+      return json({client_session_id: id, access_token: freshJwt, token_type: 'Bearer', expires_at: '2026-12-31T00:15:00Z'}, 200);
+    }
+    seenAuth.push(options.headers['Authorization']);
+    assert.equal(options.headers['X-Session-Token'], undefined);
+    return json([]);
+  });
+
+  const connected = await handler({type: 'CONNECT'}, sender);
+  assert.equal(connected.ok, true);
+  assert.equal(JSON.stringify(connected).includes(expiredJwt), false);
+
+  const [r1, r2] = await Promise.all([
+    handler({type: 'API_REQUEST', request: {path: '/consents'}}, sender),
+    handler({type: 'API_REQUEST', request: {path: '/documents'}}, sender),
+  ]);
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  assert.equal(refreshCalls, 1);
+  assert.deepEqual(seenAuth, [`Bearer ${freshJwt}`, `Bearer ${freshJwt}`]);
+});

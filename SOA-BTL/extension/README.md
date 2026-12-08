@@ -27,8 +27,8 @@ Không tự retry request gửi câu hỏi: lỗi mạng/timeout có thể xảy
 ## Đọc trang Portal và chọn PDF
 
 1. Mở trang môn học, Modules, bài học, syllabus hoặc trang xem file trên `https://portal.uet.vnu.edu.vn/courses/<id>`.
-2. Bấm **Đọc trang** để tìm nội dung môn học và liên kết file. Extension nhận cả liên kết Canvas `modules/items/<id>`, trang file `files/<id>` và viewer `files?preview=<id>`. Bước đọc trang chưa gửi nội dung lên backend; danh sách vừa đọc vẫn hiển thị nếu bước tải danh sách backend bị lỗi.
-3. Sidebar hiện file tìm thấy. Kiểm tra quyền Hỏi đáp ở bước trên, bấm **Đồng bộ** bên cạnh PDF cần dùng và xác nhận gửi đúng file đó tới backend.
+2. Khi mở sidebar hoặc chuyển sang tab Portal hợp lệ, extension **tự động đọc** mã môn, nội dung chữ và danh sách liên kết file (cũng có thể bấm **Đọc trang** bất cứ lúc nào để quét lại ngay). Extension nhận cả liên kết Canvas `modules/items/<id>`, trang file `files/<id>`, danh mục `files` và viewer `files?preview=<id>`. Bước đọc trang chưa gửi nội dung lên backend; danh sách vừa đọc vẫn hiển thị nếu bước tải danh sách backend bị lỗi.
+3. Sidebar hiện file tìm thấy ngay trong tab **Tài liệu & nguồn**. Bấm **Đồng bộ** bên cạnh PDF (hoặc **Đồng bộ trang**) và xác nhận gửi đúng mục đó tới backend; nếu phiên/môn hiện tại chưa có consent tài liệu, extension tự động cấp consent phạm vi tất cả môn (`ALL_AUTHORIZED_COURSES`) khi bạn xác nhận gửi (bạn vẫn có thể bật/tắt hoặc thu hồi quyền bất cứ lúc nào trong khung *Quyền dữ liệu theo mục đích*).
 4. PDF được tải bằng phiên trình duyệt hiện có, tối đa 8 MiB. Portal UET chuyển file sang `s3.evgcloud.net`; lần đầu đồng bộ, Chrome hỏi quyền truy cập đúng máy chủ này. Đây là quyền tùy chọn, chỉ cấp khi người dùng chấp nhận. Service worker luôn bắt đầu từ URL Portal của đúng môn/file đã chọn và chỉ nhận chuyển hướng vào kho `/uet/account_<id>/attachments/<id>/...` trên máy chủ đó. ID đối tượng lưu trữ có thể khác ID file Canvas khi dùng tài liệu chia sẻ. URL có chữ ký không được đưa vào sidebar hoặc backend. Không thu thập mật khẩu hay giá trị cookie/token Portal. Backend trích xuất PDF và lập chỉ mục; chỉ sau khi `INDEXED` mới chọn để RAG.
 5. **Ngừng đọc / quên dữ liệu trang** xoá grant/cache tạm và huỷ fetch/upload đang chờ. Dữ liệu đã gửi/đã commit phía server không thể thu hồi bằng cách huỷ request; quyền backend quản lý riêng bằng consent.
 
@@ -43,13 +43,23 @@ Nếu **Đọc trang** chưa hiện tài liệu:
 
 **Phụ thuộc bắt buộc cho dữ liệu Portal thật:** backend phải có `PORTAL_ACCESS` xác minh quyền owner/môn/nguồn. Consent và khả năng nhìn thấy file trên trình duyệt không thay thế verifier đó. `backend/demo_server.py` chỉ cho owner demo cấu hình sẵn, môn `SOA`, nguồn `demo-soa-01`; không cho course `7040` và file ID thật. Không đổi các ID thành ID demo để vượt kiểm tra. Extension sẽ hiển thị lỗi 403/503 từ backend. Xem [Chat integration](../backend/src/student_assistant/modules/chat/README.md).
 
-### Demo local một người với tài liệu môn thật
+### Demo local với tài liệu môn thật trên Portal
 
 Chế độ này là cấp quyền thủ công để trình diễn trên máy cá nhân, không xác minh qua API của trường. Docker chỉ publish backend ở `127.0.0.1`.
 
-Trong `.env` gốc, cấu hình `LOCAL_DEMO_ENABLED=true`, `LOCAL_DEMO_OWNER_ID=<mã phiên ứng dụng>` và `LOCAL_DEMO_COURSE_IDS=*` để demo tất cả môn của một người. Nếu chỉ cần một vài môn, dùng danh sách như `7040,6870`. Mã phiên có trong **Cài đặt kết nối → Phiên ứng dụng**, hoặc mở sidebar với fragment `#settings`. Không dùng session token thay cho mã phiên UUID. Chỉ owner đó được xử lý file số và nội dung trang của các môn được cấu hình; token và consent theo từng môn vẫn bắt buộc. Phiên khác tiếp tục bị từ chối. Tạo phiên ứng dụng mới thì phải cập nhật owner được cấp quyền. Chế độ này là quyền demo do người vận hành cấp, không phải xác minh ghi danh qua trường.
+Trong `.env` gốc (nếu chạy Docker) hoặc `backend/.env` (nếu chạy Python trực tiếp), cấu hình:
 
-Chạy `docker compose up --build -d backend` để áp dụng. Mặc định chế độ này tắt; không dùng cấu hình demo khi mở dịch vụ cho nhiều người. Embedding phải được cấu hình trong cùng `.env` gốc. Khi đồng bộ PDF, chấp nhận quyền tùy chọn tới `s3.evgcloud.net` do Chrome hỏi. Tài liệu cần trạng thái `INDEXED`, sau đó chọn nguồn và bấm **Hỏi từ nguồn đã chọn**.
+```dotenv
+LOCAL_DEMO_ENABLED=true
+LOCAL_DEMO_OWNER_ID=*
+LOCAL_DEMO_COURSE_IDS=*
+```
+
+- `LOCAL_DEMO_OWNER_ID=*` chấp nhận tự động mọi phiên ứng dụng (`client_session_id` dạng UUID) tạo mới trên máy local mà không phải sửa `.env` lại; nếu muốn giới hạn đúng một phiên duy nhất, thay `*` bằng UUID trong **Cài đặt kết nối → Phiên ứng dụng** (không dùng session token).
+- `LOCAL_DEMO_COURSE_IDS=*` cho phép tất cả mã môn số trên Portal; nếu chỉ cần một vài môn, dùng danh sách như `7040,6870`.
+- Token phiên và consent vẫn bắt buộc; chế độ này mặc định tắt và không dùng cho triển khai nhiều người dùng.
+
+Chạy `docker compose up --build -d backend` (hoặc khởi động lại `flask run`) để áp dụng. Cấu hình Gemini (`GEMINI_API_KEY`) trong cùng file `.env`. Khi đồng bộ PDF, chấp nhận quyền tùy chọn tới `s3.evgcloud.net` do Chrome hỏi. Tài liệu cần trạng thái `INDEXED`, sau đó chọn nguồn và bấm **Hỏi từ nguồn đã chọn**.
 
 ## Phạm vi hiện tại
 

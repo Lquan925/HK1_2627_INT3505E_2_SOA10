@@ -45,14 +45,31 @@ export function validSessionId(value) {
   return typeof value === 'string' && new RegExp(`^${UUID}$`, 'i').test(value);
 }
 
+export function isJwtToken(value) {
+  return typeof value === 'string' && value.length <= 2048
+    && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value);
+}
+
+export function jwtExpiresAtMs(token) {
+  if (!isJwtToken(token)) return null;
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = part + '='.repeat((4 - (part.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    return typeof payload?.exp === 'number' && Number.isFinite(payload.exp) ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export function validateApplicationToken(value) {
-  if (typeof value !== 'string' || !/^[A-Za-z0-9._~-]{16,512}$/.test(value)) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9._~-]{16,1024}$/.test(value)) {
     throw new ApiClientError(400, 'APP_TOKEN_INVALID', 'Token phiên ứng dụng không hợp lệ. Không nhập mật khẩu hoặc cookie Portal.');
   }
   return value;
 }
 
-export function buildApiRequest(baseUrl, request, {allowIdentity = false} = {}) {
+export function buildApiRequest(baseUrl, request, {allowIdentity = false, allowTokenRefresh = false} = {}) {
   const base = normalizeBaseUrl(baseUrl);
   if (!request || typeof request !== 'object' || Array.isArray(request)) {
     throw new ApiClientError(400, 'REQUEST_INVALID', 'Yêu cầu API không hợp lệ.');
@@ -60,7 +77,8 @@ export function buildApiRequest(baseUrl, request, {allowIdentity = false} = {}) 
   const method = typeof request.method === 'string' ? request.method.toUpperCase() : 'GET';
   const path = request.path;
   const identity = allowIdentity && method === 'POST' && path === '/client-sessions';
-  if (typeof path !== 'string' || (!identity && !ROUTES.some(([verb, pattern]) => verb === method && pattern.test(path)))) {
+  const tokenRefresh = allowTokenRefresh && method === 'POST' && path === '/client-sessions/current/token';
+  if (typeof path !== 'string' || (!identity && !tokenRefresh && !ROUTES.some(([verb, pattern]) => verb === method && pattern.test(path)))) {
     throw new ApiClientError(400, 'API_ROUTE_NOT_ALLOWED', 'Đường dẫn hoặc phương thức API không được hỗ trợ.');
   }
   const url = new URL(base + path);
@@ -85,17 +103,20 @@ export function buildApiRequest(baseUrl, request, {allowIdentity = false} = {}) 
     }
   }
   if (method === 'GET' && request.body !== undefined) throw new ApiClientError(400, 'REQUEST_INVALID', 'GET không nhận nội dung gửi lên.');
-  return {url: url.href, method, body: request.body, identity};
+  return {url: url.href, method, body: request.body, identity, tokenRefresh};
 }
 
 export async function requestApi(request, {
-  baseUrl = DEFAULT_BASE_URL, token = null, fetchImpl = globalThis.fetch,
-  timeoutMs = DEFAULT_TIMEOUT_MS, allowIdentity = false, signal: externalSignal,
+  baseUrl = DEFAULT_BASE_URL, token = null, accessToken = null, fetchImpl = globalThis.fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS, allowIdentity = false, allowTokenRefresh = false, signal: externalSignal,
 } = {}) {
-  const prepared = buildApiRequest(baseUrl, request, {allowIdentity});
-  if (!prepared.identity && !token) throw new ApiClientError(401, 'APP_SESSION_REQUIRED', 'Hãy kết nối hoặc nhập token phiên ứng dụng trước.');
+  const prepared = buildApiRequest(baseUrl, request, {allowIdentity, allowTokenRefresh});
+  const bearerToken = !prepared.identity ? (accessToken || (isJwtToken(token) ? token : null)) : null;
+  const opaqueToken = !prepared.identity && !bearerToken ? token : null;
+  if (!prepared.identity && !bearerToken && !opaqueToken) throw new ApiClientError(401, 'APP_SESSION_REQUIRED', 'Hãy kết nối hoặc nhập token phiên ứng dụng trước.');
   const headers = {Accept: 'application/json'};
-  if (token && !prepared.identity) headers['X-Session-Token'] = token;
+  if (bearerToken) headers['Authorization'] = `Bearer ${bearerToken}`;
+  else if (opaqueToken) headers['X-Session-Token'] = opaqueToken;
   let body;
   if (prepared.body !== undefined) {
     if (typeof FormData !== 'undefined' && prepared.body instanceof FormData) {
@@ -130,6 +151,7 @@ export async function requestApi(request, {
       const code = typeof data?.error_code === 'string' && /^[A-Z0-9_]{1,100}$/.test(data.error_code) ? data.error_code : 'API_ERROR';
       let message = typeof data?.message === 'string' ? data.message.slice(0, 1500) : 'Yêu cầu backend không thành công.';
       if (token) message = message.split(token).join('[đã ẩn]');
+      if (accessToken) message = message.split(accessToken).join('[đã ẩn]');
       throw new ApiClientError(response.status, code, message);
     }
     return data;

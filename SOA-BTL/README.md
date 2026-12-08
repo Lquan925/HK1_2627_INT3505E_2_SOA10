@@ -1,15 +1,33 @@
 # AI Student Assistant
 
-## Cập nhật extension (04/12/2026)
+## Cập nhật hiện tại (05/12/2026)
 
-Đã có [Chrome Extension MV3](extension/README.md) với sidebar UET, kết nối phiên ứng dụng, Chat GENERAL/COURSE_CONTEXT, lịch sử từ backend và citation/chunk. Có luồng đọc trang và đồng bộ PDF sau xác nhận. Kiểm thử dùng dữ liệu/DOM giả lập; Portal thật vẫn cần `PORTAL_ACCESS`, AI cần cấu hình backend. Xem hướng dẫn Load unpacked và giới hạn tại README extension; các số liệu tuần 13 bên dưới là snapshot ngày 01/12.
+- **AI mặc định dùng Google Gemini**: Chỉ cần 1 `GEMINI_API_KEY` (tạo miễn phí tại [Google AI Studio](https://aistudio.google.com/apikey)) cho cả LLM (`gemini-3.5-flash-lite`) và Embedding (`gemini-embedding-001`, 1536 chiều). Vẫn hỗ trợ chuyển sang `openai` hoặc `ollama` qua biến môi trường. Xem cấu hình chi tiết tại [backend/README.md](backend/README.md#dùng-gemini-với-một-api-key).
+- **Backend hoàn chỉnh các module nghiệp vụ**: Auth/Consent (UC02), Documents sync/search/chunk/summarize đã ghép `DOCUMENT_CHAT` (UC04–05), Chat `GENERAL` & `COURSE_CONTEXT` RAG (UC03–04), Quiz Review (UC06), Comment Suggestion (UC07), Grade Planning (UC08–09) và Recommendations (UC10).
+- **Chrome Extension MV3** ([extension/README.md](extension/README.md)): Sidebar UET StudyMate tự động đọc ngữ cảnh trang Portal (`Home/Modules`, `Modules Item`, `Files`, `Quiz`, `Grades`), tìm và tải PDF Portal qua `s3.evgcloud.net` sau khi người dùng xác nhận, tự động cấp consent phạm vi tất cả môn (`ALL_AUTHORIZED_COURSES`) khi đồng bộ, và nối đủ các màn hình Chat, Tài liệu, Tóm tắt, Review Quiz, Mục tiêu điểm, Gợi ý ôn tập.
+- **Chế độ demo local với Portal thật**: Khi chạy trên `127.0.0.1`, bật `LOCAL_DEMO_ENABLED=true`, `LOCAL_DEMO_OWNER_ID=*`, `LOCAL_DEMO_COURSE_IDS=*` trong `.env` (gốc cho Docker, `backend/.env` cho Python) để tự động chấp nhận mọi phiên mới và mọi mã môn Portal mà không cần sửa `.env` lại. Mặc định tắt ở môi trường triển khai chung; không thay thế xác minh ghi danh từ hệ thống trường.
 
-## Trạng thái tuần 13 (01/12/2026)
+### Khởi chạy nhanh với Gemini (cho cả nhóm)
 
-- Đã triển khai backend Auth/Consent, Documents sync/search/chunk, Chat GENERAL và COURSE_CONTEXT RAG, Grade Planning UC08–09.
-- Toàn bộ bộ test với SQLite và PostgreSQL/pgvector: **641 passed, 0 failed, 0 errors, 0 skipped**. Bằng chứng: [JUnit XML](tests/evidence/week13-junit.xml). Provider AI được giả lập trong các test nghiệp vụ; kết quả này không thay thế demo gọi AI thật.
-- Tóm tắt có route và xử lý nhưng còn thiếu adapter `DOCUMENT_CHAT`. Quiz Review, Comment, Recommendation và Extension chưa có luồng nghiệp vụ chạy hoàn chỉnh. Portal thật chưa tích hợp.
-- [Phân công triển khai hiện tại](docs/modules.md) và [backlog](docs/backlog.md) ghi rõ phạm vi còn lại.
+1. Lấy `GEMINI_API_KEY` tại [Google AI Studio](https://aistudio.google.com/apikey).
+2. Sao chép `.env.docker.example` thành `.env` ở thư mục gốc (nếu chạy Docker) hoặc `backend/.env.example` thành `backend/.env` (nếu chạy Python trực tiếp), điền `GEMINI_API_KEY` (và đặt `LOCAL_DEMO_ENABLED=true`, `LOCAL_DEMO_OWNER_ID=*`, `LOCAL_DEMO_COURSE_IDS=*` để demo với Portal UET trên máy cá nhân). Không commit file `.env`.
+3. Chạy backend + PostgreSQL/pgvector:
+   ```powershell
+   docker compose up --build -d
+   docker compose exec backend python -m flask --app wsgi:app db upgrade
+   ```
+4. Kiểm tra AI trước khi dùng:
+   ```powershell
+   docker compose exec backend python scripts/check_ai.py --check-only
+   docker compose exec backend python scripts/check_ai.py --general --embedding --grounded
+   ```
+5. Cài extension theo [extension/README.md](extension/README.md) (`chrome://extensions` → **Load unpacked** → thư mục `extension`), mở sidebar, kết nối `http://127.0.0.1:8000/api/v1` và bấm **Lưu & kết nối**.
+
+## Snapshot tuần 13 (01/12/2026)
+
+- Các số liệu tuần 13 dưới đây là snapshot lịch sử ngày 01/12/2026 (trước khi ghép Gemini, `DOCUMENT_CHAT`, Quiz Review, Comment, Recommendation và Extension):
+  - Bộ test SQLite và PostgreSQL/pgvector: **641 passed, 0 failed, 0 errors, 0 skipped** ([JUnit XML](tests/evidence/week13-junit.xml)).
+- [Phân công triển khai hiện tại](docs/modules.md) và [backlog](docs/backlog.md).
 
 ### Chạy demo Swagger với dữ liệu mẫu
 
@@ -21,11 +39,12 @@
 
 ```powershell
 $env:DEMO_OWNER_ID = "<client_session_id dạng UUID>"
-$env:OLLAMA_CONTEXT_LENGTH = "16384"
+# Chỉ cần dòng dưới nếu dùng Ollama local thay cho Gemini:
+# $env:OLLAMA_CONTEXT_LENGTH = "16384"
 .\.venv\Scripts\python.exe demo_server.py
 ```
 
-Biến context chỉ áp dụng khi dùng Ollama; context lớn hơn có thể tăng RAM và độ trễ. Giữ terminal mở, truy cập `http://127.0.0.1:8001/docs/`, Authorize bằng **session_token của cùng phiên**, không thêm `Bearer`.
+Mặc định `backend/.env` dùng Gemini (`GEMINI_API_KEY`); biến `OLLAMA_CONTEXT_LENGTH` chỉ áp dụng khi chạy Ollama local. Giữ terminal mở, truy cập `http://127.0.0.1:8001/docs/`, Authorize bằng **session_token của cùng phiên**, không thêm `Bearer`.
 
 Demo server giới hạn một owner, môn `SOA`, nguồn `demo-soa-01`; đây là bộ quyền mẫu, không xác minh Portal thật. Không dùng cấu hình demo để triển khai production.
 
@@ -55,7 +74,7 @@ Kỳ vọng trả lời 45 ngày, có citation Mục 4. Có thể hỏi tiếp p
 
 10. Đổi consent `KNOWLEDGE_QA` thành `is_granted=false`, gọi lại lịch sử có dùng tài liệu hoặc gửi câu hỏi dùng tài liệu: kỳ vọng 403. Cấp lại để tiếp tục demo. Token hết hạn/thu hồi trả 401. Không chụp token/API key vào bằng chứng nộp bài.
 
-Nếu gặp `OLLAMA_CONTEXT_TOO_LARGE`, tạo chat mới để giảm lịch sử hoặc điều chỉnh context rồi khởi động lại demo server. Nếu timeout, kiểm tra model/phần cứng; không bấm Execute nhiều request cùng lúc.
+Nếu gặp lỗi `LLM_UNAVAILABLE` / `EMBEDDING_UNAVAILABLE` với Gemini, kiểm tra `GEMINI_API_KEY`, hạn mức Free Tier và chạy `scripts/check_ai.py`. (Nếu chuyển sang Ollama local và gặp `OLLAMA_CONTEXT_TOO_LARGE`, tạo chat mới để giảm lịch sử hoặc tăng `OLLAMA_CONTEXT_LENGTH`). Nếu timeout, kiểm tra mạng/model; không bấm Execute nhiều request cùng lúc.
 
 ### Chạy lại bộ test
 
@@ -144,4 +163,4 @@ Các luồng sử dụng nguồn vẫn cần `PORTAL_ACCESS` để xác minh quy
 3. Chốt request/response tại [OpenAPI](backend/openapi/openapi_modular/openapi_modular/openapi.yaml) và message tại `contracts/extension-messages/` trước khi ghép UI/backend. Xem [hướng dẫn bundle/lint](backend/openapi/openapi_modular/openapi_modular/README.md).
 4. Thêm nghiệp vụ và kiểm thử trong module mình nhận; phối hợp khi đổi cấu hình chung, đăng ký Blueprint hoặc migration.
 
-Phần database đã có model, migration và seed; client embedding/LLM đã có, Chat đã hỗ trợ tạo/liệt kê phiên, đọc lịch sử và gửi câu hỏi GENERAL bằng token Auth thật. Auth đã có API cấp/thu hồi token và quản lý consent. API gửi câu hỏi COURSE_CONTEXT đã nối embedding, truy vấn chunk và LLM, lưu nguồn/citation trong cùng transaction. Xác minh quyền Portal, các adapter tích hợp còn lại, API nghiệp vụ khác và extension cài chạy được vẫn cần triển khai. Consent không thay thế quyền truy cập nguồn Portal. Chỉ xử lý dữ liệu Portal sau cấp quyền; không thu mật khẩu/token Portal, không tự sửa điểm hay gửi comment. API key AI đặt ở backend. RAG phải giới hạn theo người dùng/môn và trích dẫn nguồn có thật; tính điểm dùng công thức và trọng số thực tế.
+Backend đã hoàn thiện các module Auth/Consent, Documents (sync/search/chunk/summarize với `DOCUMENT_CHAT`), Chat (`GENERAL` và `COURSE_CONTEXT` RAG), Grade Planning, Quiz Review, Comments, Recommendations cùng các client AI (`gemini`, `openai`, `ollama`) và Chrome Extension MV3. Xác minh ghi danh chính thức từ hệ thống nhà trường vẫn chờ API chính thức của Portal (`PORTAL_ACCESS`); chế độ `LOCAL_DEMO_ENABLED` chỉ dành cho demo cục bộ trên `127.0.0.1`. Consent không thay thế quyền truy cập nguồn Portal; không thu mật khẩu/token Portal, không tự sửa điểm hay gửi comment; API key AI chỉ đặt ở backend. RAG luôn giới hạn theo người dùng/môn và trích dẫn nguồn nguyên văn có thật; tính điểm dùng công thức và trọng số thực tế.

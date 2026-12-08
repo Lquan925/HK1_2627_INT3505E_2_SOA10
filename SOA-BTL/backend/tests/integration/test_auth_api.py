@@ -280,3 +280,17 @@ def test_opaque_token_still_works_alongside_bearer(api_client):
     response = api_client.get("/api/v1/consents", headers={HEADER: body["session_token"]})
     assert response.status_code == 200
     assert response.get_json() == []
+
+
+def test_refresh_endpoint_issues_new_bearer_jwt_and_respects_revocation(api_client):
+    session_token, body = create_session(api_client)
+    refreshed = api_client.post("/api/v1/client-sessions/current/token", headers={HEADER: session_token})
+    assert refreshed.status_code == 200
+    refreshed_body = refreshed.get_json()
+    assert refreshed_body["client_session_id"] == body["client_session_id"]
+    assert refreshed_body["token_type"] == "Bearer"
+    assert refreshed_body["access_token"].count(".") == 2
+
+    assert api_client.get("/api/v1/consents", headers=bearer(refreshed_body["access_token"])).status_code == 200
+    assert api_client.delete("/api/v1/client-sessions/current", headers={HEADER: session_token}).status_code == 204
+    assert api_client.post("/api/v1/client-sessions/current/token", headers={HEADER: session_token}).status_code == 401

@@ -16,14 +16,11 @@ Trong từng module: `api.py` nhận HTTP; `schemas.py` kiểm tra request/respo
 
 `api/__init__.py` đăng ký Blueprint; `factory.py` nạp model từ từng module để SQLAlchemy/Migrate thấy metadata. Các URL `/api/v1/...` giữ nguyên. `shared/validation.py` dành cho validation dùng chung; `integrations/` chứa client AI. Model dùng `db` từ `extensions.py`.
 
-Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh seed phát triển. Documents đã có route xử lý tài liệu; Chat đã có API tạo/liệt kê phiên, đọc lịch sử từ DB và gửi câu hỏi GENERAL qua LLM, lưu cả USER/ASSISTANT. Gửi câu hỏi COURSE_CONTEXT đã nối RAG với pgvector, có kiểm tra quyền và lưu tài liệu nguồn/citation. Client embedding/LLM đã có trong `integrations/`. Auth đã cấp/thu hồi token và quản lý consent; factory ghép Auth thật vào Chat. Quyền môn/nguồn Portal vẫn cần `PORTAL_ACCESS`: xem [Chat và Auth](src/student_assistant/modules/chat/README.md) và [client AI](src/student_assistant/integrations/README.md). [OpenAPI](openapi/openapi_modular/openapi_modular/openapi.yaml) còn mô tả cả các API chưa triển khai. Xem [hướng dẫn bundle/lint](openapi/openapi_modular/openapi_modular/README.md), [database](../docs/database.md) và [bảng chia việc](../docs/modules.md).
+Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh seed phát triển. Tất cả các module nghiệp vụ (`auth`, `documents` kèm tóm tắt qua `DOCUMENT_CHAT`, `chat` GENERAL/RAG, `grade_planning`, `quiz_review`, `comments`, `recommendations`) và client AI (`gemini` mặc định, `openai`, `ollama`) đã được triển khai và nối trong `factory.py`. Quyền môn/nguồn Portal chính thức vẫn cần `PORTAL_ACCESS` (khi demo cục bộ trên `127.0.0.1` có thể bật `LOCAL_DEMO_ENABLED=true`): xem [Chat và Auth](src/student_assistant/modules/chat/README.md) và [client AI](src/student_assistant/integrations/README.md). Xem [OpenAPI](openapi/openapi_modular/openapi_modular/openapi.yaml), [hướng dẫn bundle/lint](openapi/openapi_modular/openapi_modular/README.md), [database](../docs/database.md) và [bảng chia việc](../docs/modules.md).
 
 ## Chạy bằng Docker
 
-Factory đã ghép Documents với token/consent thật và client AI dùng chung với
-Chat. Xem [hướng dẫn nhập tài liệu → hỏi đáp RAG](src/student_assistant/modules/documents/README.md)
-để cấu hình embedding, quyền Portal và chạy thử toàn bộ luồng. `PORTAL_ACCESS`
-vẫn cần bộ xác minh nguồn thực tế; endpoint tóm tắt còn cần `DOCUMENT_CHAT`.
+Factory đã ghép Documents với token/consent thật, `DOCUMENT_CHAT` cho tóm tắt và client AI dùng chung với Chat. Xem [hướng dẫn nhập tài liệu → hỏi đáp RAG](src/student_assistant/modules/documents/README.md) và mục **Dùng Gemini với một API key** bên dưới để cấu hình AI, quyền demo local và chạy thử toàn bộ luồng.
 
 Từ thư mục gốc repo, chạy `docker compose up --build -d`, sau đó mở `http://localhost:8000/docs/`. Compose khởi động backend bằng Waitress và PostgreSQL có pgvector. Không cần tạo môi trường Python trên máy. Xem [hướng dẫn Docker](../infrastructure/docker/README.md) để đổi cổng, chạy test và quản lý database.
 
@@ -131,5 +128,19 @@ docker compose exec backend python scripts/check_ai.py --general --embedding --g
 Nếu chạy Python trực tiếp, khởi động lại backend sau khi thay `.env`. Kiểm tra
 cấu hình thành công chỉ xác nhận các trường đã đủ; cần chạy lệnh có cờ gọi API
 để xác minh key và quyền sử dụng model. Script không in API key.
+
+### Chế độ demo cục bộ với Portal UET (`LOCAL_DEMO_ENABLED`)
+
+Khi chạy demo trên máy cá nhân (`127.0.0.1`), thêm 3 biến sau vào `.env` (ở thư mục gốc nếu dùng Docker, hoặc `backend/.env` nếu chạy Python trực tiếp):
+
+```dotenv
+LOCAL_DEMO_ENABLED=true
+LOCAL_DEMO_OWNER_ID=*
+LOCAL_DEMO_COURSE_IDS=*
+```
+
+- `LOCAL_DEMO_OWNER_ID=*` chấp nhận mọi phiên ứng dụng (`client_session_id` dạng UUID) tạo mới trên máy local mà không cần sửa `.env` lại; có thể đặt 1 UUID cố định nếu muốn khóa một phiên duy nhất.
+- `LOCAL_DEMO_COURSE_IDS=*` chấp nhận mọi mã môn số trên Portal (hoặc liệt kê cụ thể như `7040,6870`).
+- Mặc định `LOCAL_DEMO_ENABLED=false`; chỉ dùng cho trình diễn cục bộ, không bật ở môi trường dùng chung.
 
 Mẫu factory/extension dựa trên [Flask Application Factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) và [Flask-Migrate](https://flask-migrate.readthedocs.io/en/latest/).

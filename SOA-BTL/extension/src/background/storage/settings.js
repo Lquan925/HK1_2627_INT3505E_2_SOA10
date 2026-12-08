@@ -1,7 +1,7 @@
 import {DEFAULT_BASE_URL} from '../api-client.js';
 
 export const SETTINGS_KEY = 'studymate.settings.v1';
-const defaults = () => ({baseUrl: DEFAULT_BASE_URL, token: null, ownerId: null, expiresAt: null, selectedSessionId: null});
+const defaults = () => ({baseUrl: DEFAULT_BASE_URL, token: null, accessToken: null, ownerId: null, expiresAt: null, selectedSessionId: null});
 
 export function createSettingsStore(chromeApi) {
   let queue = Promise.resolve();

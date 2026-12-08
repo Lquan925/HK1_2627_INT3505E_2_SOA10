@@ -88,12 +88,22 @@ def bearer_enabled() -> bool:
 def read_session_token() -> str | None:
     """Chọn token từ ``Authorization: Bearer`` hoặc ``X-Session-Token``.
 
-    Gửi cả hai header với giá trị khác nhau là mập mờ, nên bị từ chối thay vì
-    đoán ý client.
+    Gửi cả hai header với giá trị khác nhau (hoặc ``Authorization`` sai định dạng
+    đi kèm ``X-Session-Token``) là mập mờ, nên bị từ chối thay vì đoán ý client.
     """
     authorization = (request.headers.get(AUTHORIZATION_HEADER) or "").strip()
     legacy = (request.headers.get(SESSION_HEADER) or "").strip()
-    bearer = authorization[len(BEARER_PREFIX):].strip() if authorization.lower().startswith(BEARER_PREFIX) else ""
+    bearer = ""
+    if authorization:
+        if authorization.lower().startswith(BEARER_PREFIX):
+            bearer = authorization[len(BEARER_PREFIX):].strip()
+        if not bearer:
+            if legacy:
+                raise bad_request(
+                    "Header Authorization không hợp lệ khi gửi kèm X-Session-Token.",
+                    {"error": "AMBIGUOUS_SESSION_TOKEN"},
+                )
+            return None
 
     if bearer and legacy and bearer != legacy:
         raise bad_request(
@@ -117,8 +127,8 @@ def resolve_session(token: str | None) -> ClientSession | None:
     return find_active_session(token)
 
 
-def issue_access_token(session: ClientSession) -> str | None:
-    """JWT ngắn hạn cho cùng phiên; ``None`` khi chưa cấu hình secret."""
+def issue_access_token_details(session: ClientSession) -> tuple[str, datetime] | None:
+    """Cấp JWT ngắn hạn cùng mốc hết hạn thực tế; ``None`` khi chưa cấu hình secret."""
     secret = jwt_secret()
     if secret is None:
         return None
@@ -131,7 +141,13 @@ def issue_access_token(session: ClientSession) -> str | None:
         session_expiry,
         _utcnow().replace(microsecond=0) + timedelta(seconds=max(ttl_seconds, 60)),
     )
-    return jwt.encode(session.id, expires_at, secret)
+    return jwt.encode(session.id, expires_at, secret), expires_at
+
+
+def issue_access_token(session: ClientSession) -> str | None:
+    """JWT ngắn hạn cho cùng phiên; ``None`` khi chưa cấu hình secret."""
+    issued = issue_access_token_details(session)
+    return None if issued is None else issued[0]
 
 
 def require_session(view):

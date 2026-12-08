@@ -31,3 +31,22 @@
         description: Phiên đã được thu hồi, không có response body.
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
+/client-sessions/current/token:
+  post:
+    tags:
+    - ClientSessions
+    operationId: refreshClientSessionToken
+    summary: Cấp lại Bearer JWT ngắn hạn cho phiên Extension hiện tại
+    description: Dùng X-Session-Token (hoặc Bearer JWT còn hạn) của phiên chưa bị thu hồi để nhận
+      access_token JWT mới mà không tạo client_session_id mới. Phiên đã thu hồi hoặc hết hạn trả 401.
+    responses:
+      '200':
+        description: Cấp lại Bearer JWT thành công
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/client-sessions.yaml#/AccessTokenResponse
+      '401':
+        $ref: ../common/responses.yaml#/UnauthorizedError
+      '503':
+        $ref: ../common/responses.yaml#/ServiceUnavailableError

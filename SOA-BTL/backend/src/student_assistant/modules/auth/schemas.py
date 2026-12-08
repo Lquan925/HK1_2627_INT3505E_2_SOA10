@@ -101,6 +101,16 @@ def serialize_session(session: ClientSession, token: str, access_token: str | No
     return body
 
 
+def serialize_access_token(session: ClientSession, access_token: str, expires_at) -> dict:
+    """AccessTokenResponse cho luồng làm mới Bearer JWT mà không tạo phiên mới."""
+    return {
+        "client_session_id": str(session.id),
+        "access_token": access_token,
+        "token_type": "Bearer",
+        "expires_at": expires_at.isoformat(),
+    }
+
+
 def serialize_consent(consent: DataConsent, course_ids: list[str]) -> dict:
     """DataConsent; ALL_AUTHORIZED_COURSES trả mảng rỗng theo schema."""
     return {

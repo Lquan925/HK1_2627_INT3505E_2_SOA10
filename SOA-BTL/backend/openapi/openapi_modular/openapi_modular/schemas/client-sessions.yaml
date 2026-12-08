@@ -30,3 +30,27 @@ ClientSessionResponse:
   - client_session_id
   - session_token
   - expires_at
+AccessTokenResponse:
+  type: object
+  properties:
+    client_session_id:
+      type: string
+      format: uuid
+      description: ID phiên Extension đang được gia hạn Bearer JWT.
+    access_token:
+      type: string
+      description: JWT HS256 ngắn hạn mới (mặc định 15 phút) cho header Authorization Bearer.
+    token_type:
+      type: string
+      enum:
+      - Bearer
+      description: Kiểu access_token luôn là Bearer.
+    expires_at:
+      type: string
+      format: date-time
+      description: Thời điểm hết hạn thực tế của access_token vừa cấp (không vượt quá hạn phiên).
+  required:
+  - client_session_id
+  - access_token
+  - token_type
+  - expires_at

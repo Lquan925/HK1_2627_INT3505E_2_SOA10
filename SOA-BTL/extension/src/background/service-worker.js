@@ -1,4 +1,4 @@
-import {ApiClientError, normalizeBaseUrl, requestApi, publicError, validSessionId, validateApplicationToken} from './api-client.js';
+import {ApiClientError, isJwtToken, jwtExpiresAtMs, normalizeBaseUrl, requestApi, publicError, validSessionId, validateApplicationToken} from './api-client.js';
 import {createSettingsStore, publicState} from './storage/settings.js';
 import {handlePortalMessage} from './portal.js';
 
@@ -15,11 +15,57 @@ export function createMessageHandler({chromeApi, fetchImpl = globalThis.fetch, p
   const store = createSettingsStore(chromeApi);
   const ready = store.restrictAccess();
   let connecting = null;
+  let refreshing = null;
   let revision = 0;
   const pendingPortalSyncs = new Set();
+  async function resolveCredentials(settings, {signal} = {}) {
+    if (!settings.accessToken) return {token: settings.token, accessToken: null};
+    const expMs = jwtExpiresAtMs(settings.accessToken);
+    if (expMs !== null && expMs > Date.now() + 15_000) {
+      return {token: settings.token, accessToken: settings.accessToken};
+    }
+    if (!settings.token || isJwtToken(settings.token)) {
+      return {token: settings.token, accessToken: settings.accessToken};
+    }
+    if (!refreshing) {
+      const snapshotRevision = revision;
+      const baseUrl = settings.baseUrl;
+      const sessionToken = settings.token;
+      refreshing = (async () => {
+        try {
+          const refreshed = await requestApi(
+            {path: '/client-sessions/current/token', method: 'POST'},
+            {baseUrl, token: sessionToken, fetchImpl, timeoutMs, allowTokenRefresh: true, signal},
+          );
+          const nextJwt = typeof refreshed?.access_token === 'string' && isJwtToken(refreshed.access_token)
+            ? validateApplicationToken(refreshed.access_token)
+            : null;
+          if (!nextJwt) throw new ApiClientError(502, 'APP_SESSION_INVALID', 'Backend không trả Bearer JWT hợp lệ.');
+          await store.update(current => (
+            revision === snapshotRevision && current.baseUrl === baseUrl && current.token === sessionToken
+              ? {accessToken: nextJwt}
+              : {}
+          ));
+          return {token: sessionToken, accessToken: nextJwt};
+        } catch (error) {
+          if (error instanceof ApiClientError && [404, 503].includes(error.status)) {
+            await store.update(current => (
+              revision === snapshotRevision && current.baseUrl === baseUrl && current.token === sessionToken
+                ? {accessToken: null}
+                : {}
+            ));
+            return {token: sessionToken, accessToken: null};
+          }
+          throw error;
+        }
+      })().finally(() => { refreshing = null; });
+    }
+    return refreshing;
+  }
   const apiRequest = async (request, {signal} = {}) => {
     const settings = await store.read();
-    return requestApi(request, {baseUrl: settings.baseUrl, token: settings.token, fetchImpl, timeoutMs, signal});
+    const {token, accessToken} = await resolveCredentials(settings, {signal});
+    return requestApi(request, {baseUrl: settings.baseUrl, token, accessToken, fetchImpl, timeoutMs, signal});
   };
   async function connect() {
     if (connecting) return connecting;
@@ -30,9 +76,12 @@ export function createMessageHandler({chromeApi, fetchImpl = globalThis.fetch, p
       const created = await requestApi({path: '/client-sessions', method: 'POST'}, {baseUrl: before.baseUrl, fetchImpl, timeoutMs, allowIdentity: true});
       if (!created || !validSessionId(created.client_session_id) || typeof created.expires_at !== 'string') throw new ApiClientError(502, 'APP_SESSION_INVALID', 'Backend không trả đủ thông tin phiên ứng dụng.');
       validateApplicationToken(created.session_token);
+      const accessToken = typeof created.access_token === 'string' && isJwtToken(created.access_token)
+        ? validateApplicationToken(created.access_token)
+        : null;
       const next = await store.update(current => {
         if (revision !== snapshotRevision || current.baseUrl !== before.baseUrl || current.token) throw new ApiClientError(409, 'SETTINGS_CHANGED', 'Cấu hình đã thay đổi trong lúc kết nối. Hãy kiểm tra lại trạng thái.');
-        return {token: created.session_token, ownerId: created.client_session_id, expiresAt: created.expires_at, selectedSessionId: null};
+        return {token: created.session_token, accessToken, ownerId: created.client_session_id, expiresAt: created.expires_at, selectedSessionId: null};
       });
       return publicState(next);
     })();
@@ -64,6 +113,7 @@ export function createMessageHandler({chromeApi, fetchImpl = globalThis.fetch, p
           data = publicState(await store.update(current => {
             const changed = current.baseUrl !== baseUrl || (tokenProvided && current.token !== suppliedToken);
             return {baseUrl, token: tokenProvided ? suppliedToken : changed ? null : current.token,
+              accessToken: changed || tokenProvided ? null : current.accessToken,
               ownerId: changed ? null : current.ownerId, expiresAt: changed ? null : current.expiresAt,
               selectedSessionId: changed ? null : current.selectedSessionId};
           }));

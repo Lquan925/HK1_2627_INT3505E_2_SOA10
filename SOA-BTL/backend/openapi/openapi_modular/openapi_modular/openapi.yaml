@@ -36,6 +36,8 @@ paths:
     $ref: ./paths/client-sessions.yaml#/~1client-sessions
   /client-sessions/current:
     $ref: ./paths/client-sessions.yaml#/~1client-sessions~1current
+  /client-sessions/current/token:
+    $ref: ./paths/client-sessions.yaml#/~1client-sessions~1current~1token
   /consents:
     $ref: ./paths/consents.yaml#/~1consents
   /documents/sync:
@@ -160,6 +162,8 @@ components:
       $ref: ./schemas/recommendations.yaml#/LearningEvidenceItem
     ClientSessionResponse:
       $ref: ./schemas/client-sessions.yaml#/ClientSessionResponse
+    AccessTokenResponse:
+      $ref: ./schemas/client-sessions.yaml#/AccessTokenResponse
     ConsentPurpose:
       $ref: ./schemas/consents.yaml#/ConsentPurpose
     ConsentScope:

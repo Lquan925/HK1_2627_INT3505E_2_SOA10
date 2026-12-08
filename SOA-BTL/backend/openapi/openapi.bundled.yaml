@@ -9,7 +9,10 @@ info:
     kiểm tra lại quyền nguồn trước khi sử dụng. UC01 xử lý tại Extension; UC07 và
     UC09 giữ nguyên nghiệp vụ. Chat GENERAL không cần dữ liệu Portal. Khi đổi tài
     khoản hoặc logout, thu hồi phiên cũ. Chính sách lưu giữ dữ liệu và xác minh quyền
-    Portal ở production cần được thống nhất.
+    Portal ở production cần được thống nhất. Mốc tuần 13 triển khai ClientSessions,
+    Consents, Documents sync/list/search/chunk, Chat GENERAL/COURSE_CONTEXT và GradePlanning.
+    Documents summarize cần adapter tích hợp Chat. QuizReviews, gợi ý Comment và Recommendations
+    mô tả hợp đồng dự kiến.
 servers:
 - url: http://localhost:8000/api/v1
   description: Backend local (Docker Compose hoặc Flask), phải được khởi động trước
@@ -30,14 +33,16 @@ tags:
 - name: Chat
   description: Chat thông thường và hỏi đáp kiến thức RAG theo môn (UC03).
 - name: QuizReviews
-  description: Đánh giá tham khảo bài Quiz và gợi ý Comment gửi giảng viên (UC06,
-    UC07)
+  description: Hợp đồng dự kiến cho đánh giá tham khảo bài Quiz và gợi ý Comment (UC06,
+    UC07).
 - name: GradePlanning
   description: Thiết lập mục tiêu và dự tính điểm cần đạt (UC08, UC09)
 - name: Recommendations
-  description: Phân tích kết quả học tập và đề xuất nội dung ôn tập (UC10)
+  description: Hợp đồng dự kiến cho phân tích kết quả học tập và đề xuất nội dung
+    ôn tập (UC10).
 security:
 - sessionAuth: []
+- bearerAuth: []
 paths:
   /client-sessions:
     post:
@@ -74,6 +79,26 @@ paths:
           description: Phiên đã được thu hồi, không có response body.
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+  /client-sessions/current/token:
+    post:
+      tags:
+      - ClientSessions
+      operationId: refreshClientSessionToken
+      summary: Cấp lại Bearer JWT ngắn hạn cho phiên Extension hiện tại
+      description: Dùng X-Session-Token (hoặc Bearer JWT còn hạn) của phiên chưa bị
+        thu hồi để nhận access_token JWT mới mà không tạo client_session_id mới. Phiên
+        đã thu hồi hoặc hết hạn trả 401.
+      responses:
+        '200':
+          description: Cấp lại Bearer JWT thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
   /consents:
     get:
       tags:
@@ -947,9 +972,17 @@ components:
       type: apiKey
       in: header
       name: X-Session-Token
-      description: Opaque token ngẫu nhiên do Backend cấp. Chỉ truyền qua HTTPS ngoài
-        môi trường local; không ghi log token, không truyền trong URL. Không phải
-        token Portal hoặc JWT.
+      description: Opaque token ngẫu nhiên do Backend cấp, dùng song song với bearerAuth.
+        Chỉ truyền qua HTTPS ngoài môi trường local; không ghi log token, không truyền
+        trong URL. Không phải token Portal. Đây là token opaque, không phải JWT.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT HS256 do Backend cấp trong access_token của POST /client-sessions.
+        Chứa sub là client_session_id và hết hạn ngắn (mặc định 15 phút). Backend
+        vẫn kiểm tra phiên trong database, nên thu hồi phiên chặn cả JWT còn hạn.
+        Không phải token Portal hoặc JWT của nhà cung cấp AI.
   responses:
     UnauthorizedError:
       description: Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token.
@@ -2391,14 +2424,55 @@ components:
         session_token:
           type: string
           minLength: 32
-          description: Token ngẫu nhiên không đoán được (ít nhất 128 bit entropy);
-            chỉ trả khi tạo.
+          description: Token opaque ngẫu nhiên (ít nhất 128 bit entropy); chỉ trả
+            khi tạo phiên. Dùng với header X-Session-Token và vẫn được chấp nhận song
+            song với Bearer.
+        access_token:
+          type: string
+          nullable: true
+          description: JWT HS256 ngắn hạn (mặc định 15 phút) cho header Authorization
+            Bearer. Chỉ trả khi backend đã cấu hình JWT_SECRET. JWT không thay kiểm
+            tra phiên trong database; phiên bị thu hồi vẫn bị chặn.
+        token_type:
+          type: string
+          nullable: true
+          enum:
+          - Bearer
+          description: Kiểu access_token khi có; null khi backend chưa bật JWT.
         expires_at:
           type: string
           format: date-time
+          description: Thời điểm phiên ứng dụng hết hạn. JWT ngắn hạn không vượt quá
+            mốc này.
       required:
       - client_session_id
       - session_token
+      - expires_at
+    AccessTokenResponse:
+      type: object
+      properties:
+        client_session_id:
+          type: string
+          format: uuid
+          description: ID phiên Extension đang được gia hạn Bearer JWT.
+        access_token:
+          type: string
+          description: JWT HS256 ngắn hạn mới (mặc định 15 phút) cho header Authorization
+            Bearer.
+        token_type:
+          type: string
+          enum:
+          - Bearer
+          description: Kiểu access_token luôn là Bearer.
+        expires_at:
+          type: string
+          format: date-time
+          description: Thời điểm hết hạn thực tế của access_token vừa cấp (không vượt
+            quá hạn phiên).
+      required:
+      - client_session_id
+      - access_token
+      - token_type
       - expires_at
     ConsentPurpose:
       type: string

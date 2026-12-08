@@ -12,7 +12,8 @@ from dotenv import load_dotenv
 from flask import request
 
 from student_assistant import create_app
-from student_assistant.shared.auth import find_active_session, has_consent
+from student_assistant.errors import ApiError
+from student_assistant.shared.auth import has_consent, read_session_token, resolve_session
 
 
 def register_demo_diagnostics(app, owner_id):
@@ -21,7 +22,10 @@ def register_demo_diagnostics(app, owner_id):
     def explain_sync_denial(response):
         if request.path != "/api/v1/documents/sync" or response.status_code != 403:
             return response
-        session = find_active_session(request.headers.get("X-Session-Token"))
+        try:
+            session = resolve_session(read_session_token())
+        except ApiError:
+            session = None
         data = (request.get_json(silent=True) or {}) if request.is_json else request.form
         if not isinstance(data, dict) and request.is_json:
             return response

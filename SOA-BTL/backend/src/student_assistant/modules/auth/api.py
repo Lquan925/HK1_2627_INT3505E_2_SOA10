@@ -3,7 +3,13 @@
 from flask import Blueprint, g, jsonify
 
 from . import schemas, service
-from ...shared.auth import current_owner_id, issue_access_token, require_session
+from ...errors import service_unavailable
+from ...shared.auth import (
+    current_owner_id,
+    issue_access_token,
+    issue_access_token_details,
+    require_session,
+)
 from ...shared.validation import json_object
 
 sessions_bp = Blueprint("client_sessions", __name__)
@@ -19,6 +25,20 @@ def create_client_session():
     """
     session, token = service.create_client_session()
     return jsonify(schemas.serialize_session(session, token, issue_access_token(session))), 201
+
+
+@sessions_bp.post("/current/token")
+@require_session
+def refresh_client_session_token():
+    """Cấp lại JWT Bearer ngắn hạn cho phiên hiện tại còn hiệu lực trong DB."""
+    issued = issue_access_token_details(g.client_session)
+    if issued is None:
+        raise service_unavailable(
+            "Chưa cấu hình JWT secret hợp lệ để cấp Bearer token.",
+            {"error": "JWT_NOT_CONFIGURED"},
+        )
+    access_token, expires_at = issued
+    return jsonify(schemas.serialize_access_token(g.client_session, access_token, expires_at)), 200
 
 
 @sessions_bp.delete("/current")

@@ -82,3 +82,17 @@ def test_shared_gemini_key_supports_mixed_providers(monkeypatch):
     config = get_config()
     assert config["LLM_API_KEY"] == "test-gemini-secret"
     assert config["EMBEDDING_API_KEY"] == "test-openai-secret"
+
+
+def test_empty_integer_env_vars_fall_back_to_defaults(monkeypatch):
+    monkeypatch.setenv("JWT_TTL_SECONDS", "")
+    monkeypatch.setenv("OLLAMA_CONTEXT_LENGTH", "")
+    monkeypatch.setenv("EMBEDDING_DIMENSIONS", "")
+    monkeypatch.setenv("AI_REQUEST_TIMEOUT_SECONDS", "")
+    monkeypatch.setenv("AI_MAX_RETRIES", "")
+    config = get_config()
+    assert config["JWT_TTL_SECONDS"] == 900
+    assert config["OLLAMA_CONTEXT_LENGTH"] == 8192
+    assert config["EMBEDDING_DIMENSIONS"] == 1536
+    assert config["AI_REQUEST_TIMEOUT_SECONDS"] == 30
+    assert config["AI_MAX_RETRIES"] == 2

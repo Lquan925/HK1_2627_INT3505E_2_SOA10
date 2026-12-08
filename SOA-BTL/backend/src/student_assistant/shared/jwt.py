@@ -83,14 +83,19 @@ def decode(token: str, secret: str, *, now: datetime | None = None) -> dict:
         raise JwtError("Chưa cấu hình JWT secret hợp lệ.")
 
     header_part, payload_part, signature = token.split(".")
-    expected = _sign(_signing_input(header_part, payload_part), secret)
+    try:
+        signing_input = _signing_input(header_part, payload_part)
+    except UnicodeEncodeError as error:
+        raise JwtError("JWT không đúng định dạng.") from error
+
+    expected = _sign(signing_input, secret)
     if not hmac.compare_digest(expected, signature):
         raise JwtError("Chữ ký JWT không hợp lệ.")
 
     try:
         header = json.loads(_b64decode(header_part))
         payload = json.loads(_b64decode(payload_part))
-    except (ValueError, TypeError) as error:
+    except (ValueError, TypeError, UnicodeDecodeError) as error:
         raise JwtError("JWT không giải mã được.") from error
 
     if not isinstance(header, dict) or header.get("alg") != ALGORITHM or header.get("typ") != TYPE:
@@ -98,11 +103,18 @@ def decode(token: str, secret: str, *, now: datetime | None = None) -> dict:
     if not isinstance(payload, dict) or payload.get("iss") != ISSUER:
         raise JwtError("JWT không thuộc ứng dụng này.")
 
+    raw_sub = payload.get("sub")
+    raw_exp = payload.get("exp")
+    if not isinstance(raw_sub, str) or isinstance(raw_exp, bool) or not isinstance(raw_exp, int):
+        raise JwtError("JWT thiếu trường bắt buộc.")
+    if "iat" in payload and (isinstance(payload["iat"], bool) or not isinstance(payload["iat"], int)):
+        raise JwtError("JWT không đúng định dạng.")
+
     try:
-        subject = UUID(str(payload["sub"]))
-        expires = int(payload["exp"])
-    except (KeyError, TypeError, ValueError) as error:
+        subject = UUID(raw_sub)
+    except ValueError as error:
         raise JwtError("JWT thiếu trường bắt buộc.") from error
+    expires = raw_exp
 
     if expires <= int((now or datetime.now(timezone.utc)).timestamp()):
         raise JwtError("JWT đã hết hạn.")

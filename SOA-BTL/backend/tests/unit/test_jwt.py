@@ -85,10 +85,27 @@ def test_short_secret_cannot_encode_or_decode():
         jwt.decode("a.b.c", "too-short")
 
 
-@pytest.mark.parametrize("token", ["", "not-a-jwt", "a.b", "a.b.c.d", "x" * 5000])
+@pytest.mark.parametrize("token", ["", "not-a-jwt", "a.b", "a.b.c.d", "x" * 5000, "ü.b.c", "a.việt.c"])
 def test_malformed_tokens_are_rejected(token):
     with pytest.raises(jwt.JwtError):
         jwt.decode(token, SECRET)
+
+
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"sub": str(uuid4()), "iss": jwt.ISSUER, "exp": True},
+        {"sub": 12345, "iss": jwt.ISSUER, "exp": 9999999999},
+        {"sub": str(uuid4()), "iss": jwt.ISSUER, "exp": "9999999999"},
+        {"sub": str(uuid4()), "iss": jwt.ISSUER, "iat": True, "exp": 9999999999},
+    ],
+)
+def test_strict_claim_types_are_enforced(claims):
+    header = jwt._b64encode(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    payload = jwt._b64encode(json.dumps(claims, separators=(",", ":")).encode())
+    signature = jwt._sign(jwt._signing_input(header, payload), SECRET)
+    with pytest.raises(jwt.JwtError):
+        jwt.decode(f"{header}.{payload}.{signature}", SECRET)
 
 
 @pytest.fixture
@@ -108,15 +125,97 @@ def test_bearer_header_wins_and_opaque_header_still_works(request_app):
         assert read_session_token() == "opaque-token"
     with request_app.test_request_context(headers={"Authorization": "Bearer same", "X-Session-Token": "same"}):
         assert read_session_token() == "same"
+    with request_app.test_request_context(headers={"Authorization": "Basic abcdef"}):
+        assert read_session_token() is None
     with request_app.test_request_context():
         assert read_session_token() is None
 
 
-def test_conflicting_headers_are_rejected(request_app):
-    with request_app.test_request_context(
-        headers={"Authorization": "Bearer jwt-value", "X-Session-Token": "other-value"}
-    ):
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"Authorization": "Bearer jwt-value", "X-Session-Token": "other-value"},
+        {"Authorization": "Basic abcdef", "X-Session-Token": "opaque-value"},
+        {"Authorization": "Bearer   ", "X-Session-Token": "opaque-value"},
+    ],
+)
+def test_conflicting_headers_are_rejected(request_app, headers):
+    with request_app.test_request_context(headers=headers):
         with pytest.raises(ApiError) as error:
             read_session_token()
     assert error.value.status_code == 400
     assert error.value.details == {"error": "AMBIGUOUS_SESSION_TOKEN"}
+
+
+def test_refresh_endpoint_and_non_ascii_bearer_handling(tmp_path):
+    import sqlalchemy as sa
+    from student_assistant import create_app
+    from student_assistant.modules.auth.models import ClientSession, ConsentCourse, DataConsent
+
+    app = create_app(
+        {
+            "TESTING": True,
+            "SQLALCHEMY_DATABASE_URI": sa.URL.create("sqlite", database=str(tmp_path / "jwt.sqlite")),
+            "JWT_SECRET": SECRET,
+            "JWT_TTL_SECONDS": 600,
+        }
+    )
+    with app.app_context():
+        @sa.event.listens_for(db.engine, "connect")
+        def sqlite_functions(conn, _record):
+            conn.create_function("btrim", 1, lambda value: value.strip() if value is not None else None)
+
+        db.metadata.create_all(
+            db.engine,
+            tables=[ClientSession.__table__, DataConsent.__table__, ConsentCourse.__table__],
+        )
+    try:
+        client = app.test_client()
+
+        created = client.post("/api/v1/client-sessions")
+        assert created.status_code == 201
+        body = created.get_json()
+        assert body["token_type"] == "Bearer"
+        assert body["access_token"].count(".") == 2
+
+        # Non-ASCII malformed Bearer token must return 401, never 500.
+        bad_unicode = client.get("/api/v1/consents", headers={"Authorization": "Bearer ü.b.c"})
+        assert bad_unicode.status_code == 401
+
+        # Refresh via X-Session-Token issues a valid Bearer JWT for the same session.
+        refreshed = client.post(
+            "/api/v1/client-sessions/current/token",
+            headers={"X-Session-Token": body["session_token"]},
+        )
+        assert refreshed.status_code == 200
+        refreshed_body = refreshed.get_json()
+        assert refreshed_body["client_session_id"] == body["client_session_id"]
+        assert refreshed_body["token_type"] == "Bearer"
+        assert client.get(
+            "/api/v1/consents",
+            headers={"Authorization": f"Bearer {refreshed_body['access_token']}"},
+        ).status_code == 200
+
+        # Without JWT_SECRET configured, refresh returns 503 JWT_NOT_CONFIGURED.
+        app.config["JWT_SECRET"] = None
+        no_secret = client.post(
+            "/api/v1/client-sessions/current/token",
+            headers={"X-Session-Token": body["session_token"]},
+        )
+        assert no_secret.status_code == 503
+        assert no_secret.get_json()["details"] == {"error": "JWT_NOT_CONFIGURED"}
+        app.config["JWT_SECRET"] = SECRET
+
+        # Revoking the session immediately blocks token refresh too.
+        assert client.delete(
+            "/api/v1/client-sessions/current",
+            headers={"Authorization": f"Bearer {refreshed_body['access_token']}"},
+        ).status_code == 204
+        assert client.post(
+            "/api/v1/client-sessions/current/token",
+            headers={"X-Session-Token": body["session_token"]},
+        ).status_code == 401
+    finally:
+        with app.app_context():
+            db.session.remove()
+            db.engine.dispose()

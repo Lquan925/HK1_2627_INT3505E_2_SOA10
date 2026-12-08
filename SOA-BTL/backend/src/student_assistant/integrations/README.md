@@ -1,13 +1,13 @@
 # External Integration Layer
 
-Chat và Documents hỗ trợ provider `openai` hoặc `ollama`. Với AI local,
-xem [cấu hình Qwen3 và EmbeddingGemma](../../../scripts/OLLAMA.md).
-Ollama dùng JSON Schema và `think=false`; vẫn kiểm tra câu trả lời và citation.
-Khi đổi embedding provider/model/số chiều, cần đồng bộ lại tài liệu.
+Chat, Documents, Quiz Review, Comments và Recommendations hỗ trợ 3 provider: **`gemini` (mặc định khuyến nghị)**, `openai`, và `ollama`.
 
-llm.py và embeddings.py đóng gói API provider, timeout, retry, rate limit và lỗi. API key chỉ ở backend. portal.py chỉ dành cho API chính thức được phép; việc đọc DOM thuộc Content Script.
+- **Google Gemini (`gemini.py`)**: Dùng native Gemini REST (`generateContent` với Structured Outputs JSON Schema và `batchEmbedContents`). Chỉ cần một `GEMINI_API_KEY` cho cả LLM (`gemini-3.5-flash-lite`) và Embedding (`gemini-embedding-001`, 1536 chiều); xem hướng dẫn tại [backend/README.md](../../../README.md#dùng-gemini-với-một-api-key). `llm.py` tự chuẩn hóa khoảng trắng khi đối chiếu trích dẫn PDF về đúng chuỗi nguyên văn trong chunk nguồn và hỗ trợ thử lại tối đa 1 lần kèm `validation_feedback` nếu model trả sai schema/trích dẫn.
+- **OpenAI (`llm.py`, `embeddings.py`)**: Dùng Responses API + Structured Outputs và `/v1/embeddings` (`text-embedding-3-small`/`large`).
+- **Ollama local (`ollama.py`)**: Dùng native `/api/chat` (`think=false`, JSON Schema) và `/api/embed`; xem [cấu hình Qwen3 và EmbeddingGemma](../../../scripts/OLLAMA.md).
+- **Portal access (`portal.py`, `local_demo.py`)**: `portal.py` giữ ranh giới xác minh quyền nguồn chính thức; `local_demo.py` cung cấp allowlist thủ công cho trình diễn cục bộ trên `127.0.0.1` (chỉ bật khi `LOCAL_DEMO_ENABLED=true`, hỗ trợ `LOCAL_DEMO_OWNER_ID=*` hoặc UUID cố định và `LOCAL_DEMO_COURSE_IDS=*` hoặc danh sách mã môn số).
 
-`embeddings.py` và `llm.py` đã triển khai client OpenAI. `portal.py` còn là file khung.
+Khi đổi embedding provider/model/số chiều, cần đồng bộ lại tài liệu. `llm.py` và `embeddings.py` đóng gói API provider, timeout, retry, rate limit và lỗi; API key chỉ đặt ở backend, việc đọc DOM thuộc Content Script.
 Xem [bảng chia việc](../../../../docs/modules.md) và [kiến trúc](../../../../docs/architecture.md).
 
 ## Embedding client
