@@ -4,6 +4,7 @@ from flask import Blueprint, g, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from ...extensions import db
+from ...shared.auth import read_session_token
 from . import schemas, service
 from .errors import ChatError
 
@@ -12,7 +13,7 @@ bp = Blueprint("chat", __name__)
 
 @bp.before_request
 def authenticate():
-    g.client_session_id = service.authenticate(request.headers.get("X-Session-Token"))
+    g.client_session_id = service.authenticate(read_session_token())
 
 
 @bp.errorhandler(ChatError)
