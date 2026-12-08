@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "UET StudyMate",
+  "version": "0.2.2",
+  "description": "Trợ lý học tập: hỏi đáp, tóm tắt, review quiz, mục tiêu điểm và gợi ý ôn tập từ dữ liệu bạn cho phép.",
+  "minimum_chrome_version": "114",
+  "icons": {
+    "16": "public/icon16.png",
+    "48": "public/icon48.png",
+    "128": "public/icon128.png"
+  },
+  "permissions": ["sidePanel", "storage", "activeTab", "scripting"],
+  "optional_host_permissions": ["https://s3.evgcloud.net/*"],
+  "host_permissions": [
+    "http://127.0.0.1/*",
+    "http://localhost/*",
+    "https://portal.uet.vnu.edu.vn/*"
+  ],
+  "background": {"service_worker": "src/background/service-worker.js", "type": "module"},
+  "side_panel": {"default_path": "src/sidebar/index.html"},
+  "action": {
+    "default_title": "Mở UET StudyMate",
+    "default_icon": {
+      "16": "public/icon16.png",
+      "48": "public/icon48.png",
+      "128": "public/icon128.png"
+    }
+  },
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"}
+}

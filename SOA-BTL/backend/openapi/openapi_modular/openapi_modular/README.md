@@ -18,13 +18,13 @@ npx @redocly/cli lint openapi.yaml
 
 Nhập tệp `openapi.bundled.yaml` vào Swagger Editor. Khi cập nhật đặc tả, sửa các tệp mô-đun rồi chạy lại lệnh gộp; không sửa trực tiếp tệp được sinh tự động. UC07 và UC09 vẫn xử lý từng yêu cầu độc lập, không lưu đầu vào hoặc kết quả xử lý vào cơ sở dữ liệu.
 
-Các tệp mô-đun là nguồn đặc tả được duy trì chính thức. Backend chưa triển khai các tuyến API nghiệp vụ; hợp đồng này mô tả hành vi cần triển khai.
+Các tệp mô-đun là nguồn đặc tả được duy trì chính thức. Backend đã có Auth/Consent, Documents sync/search/chunk, Chat và Grade Planning. Tóm tắt có route nhưng thiếu adapter `DOCUMENT_CHAT`. Quiz Review, Comment và Learning Analysis mới có đặc tả, chưa có route thực thi; các request đó trả 404.
 
 ## Xem trực tiếp bằng Swagger UI
 
 Khởi động backend theo [hướng dẫn Flask](../../../README.md), sau đó mở `http://127.0.0.1:8000/docs/`. Swagger UI đọc trực tiếp `http://127.0.0.1:8000/openapi/openapi.yaml` và tự tải các tệp được tham chiếu. Không cần chạy lệnh gộp để xem tài liệu trên backend; sửa YAML rồi tải lại trang để xem thay đổi.
 
-Máy chủ API trong đặc tả dùng đường dẫn tương đối `/api/v1`, nên thao tác thử API luôn gọi cùng máy chủ phục vụ đặc tả. Các endpoint nghiệp vụ chưa triển khai vẫn trả `404`. Cách nhập token phiên và cấu hình thư mục đặc tả khi triển khai được mô tả trong README của backend.
+Máy chủ API trong đặc tả dùng đường dẫn tương đối `/api/v1`, nên thao tác thử API gọi cùng máy chủ phục vụ đặc tả. Các endpoint chưa triển khai trả `404`. API phụ thuộc quyền Portal cần cấu hình verifier; demo giới hạn có sẵn trong `backend/demo_server.py`. Cách nhập token phiên và cấu hình thư mục đặc tả được mô tả trong README của backend. Nếu mọi API đều trả 404 dù Swagger mở được, kiểm tra container đã được build lại từ code mới.
 
 ## Hợp đồng API phiên bản 2.0.0
 

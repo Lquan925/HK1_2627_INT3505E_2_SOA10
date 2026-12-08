@@ -7,7 +7,9 @@ info:
     dùng token phiên ẩn danh, kiểm tra quyền sở hữu và consent. Token không xác minh quyền Portal; Extension kiểm
     tra lại quyền nguồn trước khi sử dụng. UC01 xử lý tại Extension; UC07 và UC09 giữ nguyên nghiệp vụ. Chat GENERAL
     không cần dữ liệu Portal. Khi đổi tài khoản hoặc logout, thu hồi phiên cũ. Chính sách lưu giữ dữ liệu và xác
-    minh quyền Portal ở production cần được thống nhất.
+    minh quyền Portal ở production cần được thống nhất. Mốc tuần 13 triển khai ClientSessions, Consents,
+    Documents sync/list/search/chunk, Chat GENERAL/COURSE_CONTEXT và GradePlanning. Documents summarize
+    cần adapter tích hợp Chat. QuizReviews, gợi ý Comment và Recommendations mô tả hợp đồng dự kiến.
 servers:
 - url: /api/v1
   description: API trên cùng máy chủ phục vụ đặc tả OpenAPI
@@ -21,13 +23,14 @@ tags:
 - name: Chat
   description: Chat thông thường và hỏi đáp kiến thức RAG theo môn (UC03).
 - name: QuizReviews
-  description: Đánh giá tham khảo bài Quiz và gợi ý Comment gửi giảng viên (UC06, UC07)
+  description: Hợp đồng dự kiến cho đánh giá tham khảo bài Quiz và gợi ý Comment (UC06, UC07).
 - name: GradePlanning
   description: Thiết lập mục tiêu và dự tính điểm cần đạt (UC08, UC09)
 - name: Recommendations
-  description: Phân tích kết quả học tập và đề xuất nội dung ôn tập (UC10)
+  description: Hợp đồng dự kiến cho phân tích kết quả học tập và đề xuất nội dung ôn tập (UC10).
 security:
 - sessionAuth: []
+- bearerAuth: []
 paths:
   /client-sessions:
     $ref: ./paths/client-sessions.yaml#/~1client-sessions
@@ -69,6 +72,8 @@ components:
   securitySchemes:
     sessionAuth:
       $ref: ./common/securitySchemes.yaml#/sessionAuth
+    bearerAuth:
+      $ref: ./common/securitySchemes.yaml#/bearerAuth
   responses:
     UnauthorizedError:
       $ref: ./common/responses.yaml#/UnauthorizedError

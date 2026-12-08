@@ -16,9 +16,14 @@ Trong từng module: `api.py` nhận HTTP; `schemas.py` kiểm tra request/respo
 
 `api/__init__.py` đăng ký Blueprint; `factory.py` nạp model từ từng module để SQLAlchemy/Migrate thấy metadata. Các URL `/api/v1/...` giữ nguyên. `shared/validation.py` dành cho validation dùng chung; `integrations/` chứa client AI. Model dùng `db` từ `extensions.py`.
 
-Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh seed phát triển. Các route/service/repository nghiệp vụ, xác thực/phân quyền tại API và client AI vẫn là scaffold. [OpenAPI](openapi/openapi_modular/openapi_modular/openapi.yaml) mô tả hợp đồng dự kiến, chưa phải các endpoint đã triển khai; các đường dẫn nghiệp vụ hiện trả 404. Xem [hướng dẫn bundle/lint](openapi/openapi_modular/openapi_modular/README.md), [database](../docs/database.md) và [bảng chia việc](../docs/modules.md).
+Phần database đã có 18 model theo ERD, revision `0001_initial` và lệnh seed phát triển. Documents đã có route xử lý tài liệu; Chat đã có API tạo/liệt kê phiên, đọc lịch sử từ DB và gửi câu hỏi GENERAL qua LLM, lưu cả USER/ASSISTANT. Gửi câu hỏi COURSE_CONTEXT đã nối RAG với pgvector, có kiểm tra quyền và lưu tài liệu nguồn/citation. Client embedding/LLM đã có trong `integrations/`. Auth đã cấp/thu hồi token và quản lý consent; factory ghép Auth thật vào Chat. Quyền môn/nguồn Portal vẫn cần `PORTAL_ACCESS`: xem [Chat và Auth](src/student_assistant/modules/chat/README.md) và [client AI](src/student_assistant/integrations/README.md). [OpenAPI](openapi/openapi_modular/openapi_modular/openapi.yaml) còn mô tả cả các API chưa triển khai. Xem [hướng dẫn bundle/lint](openapi/openapi_modular/openapi_modular/README.md), [database](../docs/database.md) và [bảng chia việc](../docs/modules.md).
 
 ## Chạy bằng Docker
+
+Factory đã ghép Documents với token/consent thật và client AI dùng chung với
+Chat. Xem [hướng dẫn nhập tài liệu → hỏi đáp RAG](src/student_assistant/modules/documents/README.md)
+để cấu hình embedding, quyền Portal và chạy thử toàn bộ luồng. `PORTAL_ACCESS`
+vẫn cần bộ xác minh nguồn thực tế; endpoint tóm tắt còn cần `DOCUMENT_CHAT`.
 
 Từ thư mục gốc repo, chạy `docker compose up --build -d`, sau đó mở `http://localhost:8000/docs/`. Compose khởi động backend bằng Waitress và PostgreSQL có pgvector. Không cần tạo môi trường Python trên máy. Xem [hướng dẫn Docker](../infrastructure/docker/README.md) để đổi cổng, chạy test và quản lý database.
 
@@ -59,7 +64,7 @@ Sau khi khởi động Flask, mở [Swagger UI](http://127.0.0.1:8000/docs/). Tr
 
 Nếu đã cài backend trước khi thêm Swagger UI, chạy lại `python -m pip install -r requirements-dev.txt` trong môi trường ảo, từ thư mục `backend/`, để cài các phụ thuộc mới.
 
-Nút **Try it out** gửi yêu cầu tới `/api/v1` trên cùng máy chủ đang phục vụ đặc tả, kể cả khi thay đổi cổng chạy Flask. Khi triển khai endpoint tạo phiên, dùng `POST /client-sessions` để lấy `session_token`, rồi bấm **Authorize** và nhập token để gửi header `X-Session-Token`. Token chỉ được giữ trong bộ nhớ của trang, không lưu qua lần tải lại. Backend hiện vẫn chưa triển khai các endpoint nghiệp vụ nên các yêu cầu thử tương ứng trả `404`.
+Nút **Try it out** gửi yêu cầu tới `/api/v1` trên cùng máy chủ đang phục vụ đặc tả, kể cả khi thay đổi cổng chạy Flask. Dùng `POST /client-sessions` để lấy `session_token`, rồi bấm **Authorize** và nhập token để gửi header `X-Session-Token`. Token chỉ được giữ trong bộ nhớ của trang, không lưu qua lần tải lại. Token thật dùng được cho tạo/liệt kê phiên và đọc lịch sử Chat GENERAL. Chat trả `401` nếu token thiếu/sai/hết hạn/thu hồi; COURSE_CONTEXT cần thêm verifier `PORTAL_ACCESS` (thiếu trả `503`). Các API chưa triển khai vẫn trả `404` hoặc `405`.
 
 Mặc định, Flask tìm bộ đặc tả trong `backend/openapi/openapi_modular/openapi_modular/` dựa trên vị trí mã nguồn. Khi triển khai bằng gói wheel, cần sao chép toàn bộ thư mục này vào máy chủ và đặt biến `OPENAPI_SPEC_DIR` thành đường dẫn tuyệt đối tới thư mục chứa `openapi.yaml`; giữ nguyên các thư mục `paths`, `schemas` và `common` bên trong.
 
@@ -74,5 +79,57 @@ Hướng dẫn migration tại [`migrations/README.md`](migrations/README.md). C
 Khi chạy Python trực tiếp, dùng cùng các lệnh `python -m flask --app wsgi:app db upgrade`, `db current` và `db-seed-demo` từ `backend/` với môi trường ảo đã kích hoạt. PostgreSQL cần có pgvector trước khi dùng cột embedding. Chiều embedding chưa chốt nên hiện dùng `vector` không cố định D và chưa có ANN index; truy xuất phải lọc đúng model/chiều.
 
 UUID mặc định được SQLAlchemy sinh khi insert; SQL trực tiếp phải cung cấp ID. ORM cập nhật `updated_at` qua `onupdate`, còn SQL trực tiếp phải tự cập nhật trường này.
+
+## Dùng Gemini với một API key
+
+Vào [Google AI Studio](https://aistudio.google.com/apikey), đăng nhập tài khoản Google,
+chọn **Create API key** và sao chép key vào file `.env` trên máy. Khi chạy Python,
+sửa `backend/.env`; khi chạy Docker Compose, sửa `.env` ở thư mục gốc. Nếu file
+đã tồn tại, sửa các dòng tương ứng, không chép đè toàn bộ cấu hình database.
+
+```dotenv
+GEMINI_API_KEY=<API key của bạn>
+LLM_PROVIDER=gemini
+LLM_API_KEY=
+LLM_MODEL=gemini-3.5-flash-lite
+EMBEDDING_PROVIDER=gemini
+EMBEDDING_API_KEY=
+EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSIONS=1536
+AI_REQUEST_TIMEOUT_SECONDS=60
+AI_MAX_RETRIES=2
+```
+
+Một `GEMINI_API_KEY` dùng cho chat, tóm tắt và embedding. Để trống `LLM_API_KEY`
+và `EMBEDDING_API_KEY` khi dùng key chung; nếu có giá trị, hai biến này được ưu
+tiên cho client tương ứng. Key chung chỉ được dùng khi provider là `gemini`.
+Giữ key trong backend, không điền vào Extension hoặc commit lên Git.
+
+`gemini-3.5-flash-lite` và `gemini-embedding-001` có Free Tier theo
+[bảng giá Google](https://ai.google.dev/gemini-api/docs/pricing/), có giới hạn
+theo model/project. Có thể đổi `LLM_MODEL` sang model Gemini hỗ trợ Structured
+Outputs mà tài khoản được phép dùng. Khi đổi provider/model/số chiều embedding,
+cần đồng bộ lại tài liệu để tạo vector cùng cấu hình mới.
+
+Từ `backend/`, kiểm tra cấu hình trước; lệnh đầu không gọi API. Lệnh thứ hai
+gửi hai câu hỏi và một văn bản SOA mẫu công khai để kiểm tra key, model và
+embedding, không đọc database hay tài liệu Portal:
+
+```powershell
+.\.venv\Scripts\python.exe scripts/check_ai.py --check-only
+.\.venv\Scripts\python.exe scripts/check_ai.py --general --embedding --grounded
+```
+
+Với Docker, chạy từ thư mục gốc sau khi sửa `.env`:
+
+```sh
+docker compose up --build -d backend
+docker compose exec backend python scripts/check_ai.py --check-only
+docker compose exec backend python scripts/check_ai.py --general --embedding --grounded
+```
+
+Nếu chạy Python trực tiếp, khởi động lại backend sau khi thay `.env`. Kiểm tra
+cấu hình thành công chỉ xác nhận các trường đã đủ; cần chạy lệnh có cờ gọi API
+để xác minh key và quyền sử dụng model. Script không in API key.
 
 Mẫu factory/extension dựa trên [Flask Application Factories](https://flask.palletsprojects.com/en/stable/patterns/appfactories/) và [Flask-Migrate](https://flask-migrate.readthedocs.io/en/latest/).

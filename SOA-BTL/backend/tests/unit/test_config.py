@@ -38,3 +38,47 @@ def test_default_database_remains_local():
     assert url.drivername == "postgresql+psycopg"
     assert url.host == "localhost"
     assert url.database == "ai_student_assistant"
+
+
+def test_embedding_dimensions_default(monkeypatch):
+    monkeypatch.delenv("EMBEDDING_DIMENSIONS", raising=False)
+    assert get_config()["EMBEDDING_DIMENSIONS"] == 1536
+
+
+def test_embedding_dimensions_from_environment(monkeypatch):
+    monkeypatch.setenv("EMBEDDING_DIMENSIONS", "768")
+    assert get_config()["EMBEDDING_DIMENSIONS"] == 768
+
+
+@pytest.mark.parametrize("provider", ["gemini", "openai", "ollama", ""])
+def test_shared_gemini_key_is_only_used_for_gemini(monkeypatch, provider):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-secret")
+    monkeypatch.setenv("LLM_PROVIDER", provider)
+    monkeypatch.setenv("EMBEDDING_PROVIDER", provider)
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.delenv("EMBEDDING_API_KEY", raising=False)
+    config = get_config()
+    expected = "test-gemini-secret" if provider == "gemini" else ""
+    assert config["LLM_API_KEY"] == config["EMBEDDING_API_KEY"] == expected
+
+
+def test_explicit_provider_keys_override_shared_gemini_key(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-secret")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "gemini")
+    monkeypatch.setenv("LLM_API_KEY", "test-llm-secret")
+    monkeypatch.setenv("EMBEDDING_API_KEY", "test-embedding-secret")
+    config = get_config()
+    assert config["LLM_API_KEY"] == "test-llm-secret"
+    assert config["EMBEDDING_API_KEY"] == "test-embedding-secret"
+
+
+def test_shared_gemini_key_supports_mixed_providers(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-secret")
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_API_KEY", "")
+    monkeypatch.setenv("EMBEDDING_API_KEY", "test-openai-secret")
+    config = get_config()
+    assert config["LLM_API_KEY"] == "test-gemini-secret"
+    assert config["EMBEDDING_API_KEY"] == "test-openai-secret"

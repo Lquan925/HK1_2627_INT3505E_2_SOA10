@@ -8,6 +8,7 @@ from flask import Flask
 from .api import register_blueprints
 from .api.docs import register_api_docs
 from .config import get_config
+from .errors import register_error_handlers
 from .extensions import db, migrate
 
 
@@ -24,13 +25,33 @@ def create_app(config: dict | None = None) -> Flask:
 
     # Register all ERD tables before Alembic or the CLI accesses metadata.
     from .modules.auth import models as auth_models  # noqa: F401
+    from .modules.chat.auth import ChatAuthAdapter
     from .modules.chat import models as chat_models  # noqa: F401
+    from .modules.chat.summary_adapter import DocumentChatAdapter
     from .modules.documents import models as document_models  # noqa: F401
+    from .modules.documents.auth import DocumentAuthAdapter
+    from .modules.documents.ai import DocumentAIAdapter
     from .modules.grade_planning import models as grade_models  # noqa: F401
     from .modules.quiz_review import models as quiz_models  # noqa: F401
     from .modules.recommendations import models as recommendation_models  # noqa: F401
 
+    # Use the real token/consent implementation, preserving explicit overrides.
+    # Portal authorization remains a separate verifier for course/source access.
+    app.config.setdefault("CHAT_AUTH", ChatAuthAdapter())
+    app.config.setdefault("DOCUMENT_AUTH", DocumentAuthAdapter())
+    app.config.setdefault("DOCUMENT_AI", DocumentAIAdapter())
+    app.config.setdefault("DOCUMENT_CHAT", DocumentChatAdapter())
+    if app.config.get("LOCAL_DEMO_ENABLED") and "PORTAL_ACCESS" not in app.config:
+        from .integrations.local_demo import LocalDemoPortalAccess
+
+        app.config["PORTAL_ACCESS"] = LocalDemoPortalAccess(
+            app.config["LOCAL_DEMO_OWNER_ID"],
+            [course.strip() for course in app.config["LOCAL_DEMO_COURSE_IDS"].split(",") if course.strip()],
+        )
+        app.logger.warning("Local demo: manual single-owner Portal grants enabled; not school-verified.")
+
     migrate.init_app(app, db, directory="migrations")
+    register_error_handlers(app)
     register_blueprints(app)
     register_api_docs(app)
     from .seed import register_seed_commands

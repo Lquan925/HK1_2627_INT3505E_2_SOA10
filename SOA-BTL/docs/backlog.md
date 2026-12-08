@@ -21,6 +21,24 @@ Mốc bàn giao là `main` tại `7aeb123`. Phân công kế thừa [bảng modu
 | T14-13 | P1 | Bố cục sidebar và nội dung tiếng Việt | Nam triển khai, Quân review | Có trên `origin/frontend/extension-layout` | Rà soát giao diện điểm, quiz và ôn tập. Chạy lại `node --test` và thử Sidebar trên Chrome/Edge sau tích hợp. [97c35a4](https://github.com/Lquan925/HK1_2627_INT3505E_2_SOA10/commit/97c35a4) |
 | T14-14 | P1 | Xác minh quyền Portal trên môi trường thực | Quân, Kiên phối hợp | Chờ điều kiện tích hợp Portal thật | Có verifier `PORTAL_ACCESS` kiểm tra quyền môn/nguồn và xác minh luồng trên tài khoản được phép dùng. Chạy thử tài liệu chia sẻ, PDF chuyển hướng và trường hợp bị từ chối. [Phụ thuộc Portal](https://github.com/Lquan925/HK1_2627_INT3505E_2_SOA10/blob/7aeb123/SOA-BTL/extension/README.md#đọc-trang-portal-và-chọn-pdf) |
 
+## Cập nhật tuần 13 (01/12/2026)
+
+| Công việc | Trạng thái | Phụ trách |
+| --- | --- | --- |
+| Auth/Consent và owner isolation | Đã triển khai và có test | Kiên |
+| Sync/search/chunk và vector | Đã triển khai; demo bằng nguồn mẫu giới hạn | Hưng |
+| Chat/RAG, lịch sử, citation và AI client | Đã triển khai; Portal thật còn thiếu | Quân |
+| Grade Planning | Đã triển khai và test với PostgreSQL | Tấn |
+| Sửa cleanup và dữ liệu test RAG trên PostgreSQL | Hoàn thành; toàn suite 641 PASS, 0 SKIP | Quân, phối hợp Nam/nhóm |
+| Ghép `DOCUMENT_CHAT` cho tóm tắt | Chưa xong | Hưng, Quân |
+| Đối chiếu contract với implementation, đóng gói bằng chứng | 17 route khớp 22 thao tác theo method/path; có [bảng sản phẩm và bằng chứng](week-13/README.md#đối-chiếu-sản-phẩm-bắt-buộc) | Nam, Quân |
+| Slide, báo cáo tiến độ và demo tuần 13 | Có [gói trình bày](week-13/README.md) gồm 7 slide, báo cáo 2 trang và bằng chứng Swagger Grade Planning; chờ xác nhận góp ý tuần 12 | Nam, Quân phối hợp nhóm |
+| Quiz Review, Comment, Recommendation, Extension | Chưa triển khai luồng hoàn chỉnh; cần phân công | Nhóm cần chốt |
+
+Bằng chứng test: [JUnit XML](../tests/evidence/week13-junit.xml). Demo gọi provider AI thật tách khỏi test nghiệp vụ dùng provider giả lập. Các mục thiết kế ở bảng cũ bên dưới là lịch sử backlog; không dùng để suy ra mọi module hiện vẫn là khung.
+
+## Backlog giai đoạn thiết kế
+
 **Phụ trách cập nhật** · Hưng. **Điều phối và duyệt bàn giao** · Quân.
 
 P0 là hạng mục cần cho bài nộp. P1 là công việc triển khai tiếp theo. Trạng thái «Có bản nháp» ghi nhận tài liệu hoặc mã khung đã có trong repo. Tiêu chí nghiệm thu mô tả phần cần kiểm tra trước khi đóng việc.
@@ -37,6 +55,6 @@ P0 là hạng mục cần cho bài nộp. P1 là công việc triển khai tiế
 | B08 | P0 | Rà soát repo, README và phân công | Quân | Có bản nháp | B02, B03, B07 | README có lệnh khởi động, địa chỉ Swagger UI và liên kết đến tài liệu thiết kế, phân công và backlog. |
 | B09 | P0 | Chuẩn bị slide thuyết trình | Hưng | Có bản nháp | B02, B03, B07 | Bộ slide có 6–8 trang, trình bày bài toán, kiến trúc, tài nguyên, ERD, API và các đánh đổi. |
 | B10 | P0 | Duy trì backlog và đối chiếu bài nộp | Hưng | Có bản nháp | — | Mỗi mục có người phụ trách, ưu tiên, trạng thái và tiêu chí nghiệm thu. Cập nhật trạng thái sau khi nhóm duyệt. |
-| B11 | P1 | Chuẩn bị migration PostgreSQL | Kiên | Cần triển khai | B03 | Áp dụng migration được trên database mới, có PK/FK và ràng buộc chính. Chốt kích thước embedding trước khi tạo cột vector. |
+| B11 | P1 | Chuẩn bị migration PostgreSQL | Kiên | Đã triển khai và kiểm thử | B03 | Có migration/seed và test migration trên schema tạm. Cột vector chưa cố định chiều; chốt cấu hình trước khi thêm ANN index. |
 
 Tham chiếu [bảng phân công](modules.md), [kiến trúc](architecture.md), [use case](use-cases.md), [đặc tả OpenAPI](../backend/openapi/openapi_modular/openapi_modular/openapi.yaml) và [slide thuyết trình](AI_Student_Assistant_redesign.pptx).

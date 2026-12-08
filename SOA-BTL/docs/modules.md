@@ -1,5 +1,21 @@
 # Bảng phân công công việc AI Student Assistant
 
+## Phân công triển khai tuần 13 (01/12/2026)
+
+Theo bảng phân công triển khai cuối tài liệu SOA; bảng bên dưới mục này giữ lại phân công giai đoạn thiết kế hợp đồng API.
+
+| Thành viên | Phạm vi triển khai | Trạng thái và phần còn lại |
+| --- | --- | --- |
+| Kiên | Nền tảng, Auth/Consent, DB/migration, tích hợp | Có token phiên, kiểm tra owner/consent, migration và seed; còn xác minh quyền Portal thật. |
+| Hưng | Documents/vector | Có sync, chunk, embedding, search và đọc chunk; tóm tắt cần ghép `DOCUMENT_CHAT` với Chat. |
+| Quân | Chat/RAG và client AI chung | Có GENERAL/COURSE_CONTEXT, lịch sử và citation, client LLM/embedding, demo quyền giới hạn; phối hợp adapter summary và ghép Portal thật. |
+| Tấn | Grade Planning | Có tạo/xem/sửa mục tiêu và tính theo trọng số; bộ test PostgreSQL đã chạy thành công. |
+| Nam | Kiểm thử, hợp đồng API và bàn giao | Bộ test hiện tại 641 PASS; tiếp tục đối chiếu contract, tổng hợp bằng chứng, báo cáo và slide. |
+
+Extension, Quiz Review, Comment và Recommendation chưa được gán rõ người triển khai trong bảng phân công mới; cần nhóm chốt người nhận. Không suy diễn người viết đặc tả API là người đã nhận triển khai nghiệp vụ.
+
+## Phân công giai đoạn thiết kế API
+
 | Thành viên | Vai trò | Phạm vi phụ trách | Tệp và đầu ra bàn giao |
 | --- | --- | --- | --- |
 | **Quân** | Trưởng nhóm | Điều phối và theo dõi tiến độ chung, rà soát kiến trúc, thống nhất hợp đồng API và thiết kế dữ liệu, tổng hợp và kiểm tra bài nộp. | Đặc tả OpenAPI tổng hợp (`openapi.yaml`, `common/`), tài liệu `docs/architecture.md` và bản bàn giao chung. |
@@ -56,4 +72,4 @@ Trọng tâm gồm đánh giá câu trắc nghiệm và tự luận theo rubric,
 
 Phần database đã có 18 model, migration `0001_initial` và seed phát triển; xem [database](database.md). Các chủ module bổ sung nghiệp vụ/repository trên model hiện có và phối hợp revision mới với người phụ trách nền tảng. Seed chạy lại giữ nguyên bản ghi hiện có, chưa tạo embedding hoặc câu trả lời AI.
 
-API nghiệp vụ, xác thực/phân quyền tại API, provider AI và Extension cài chạy được vẫn cần triển khai. Database không tự thực hiện kiểm tra token, consent hiện hành hoặc quyền Portal. Chiều vector và provider embedding cần được nhóm chốt trước khi thêm ANN index.
+Auth/Consent, Documents sync/search/chunk, Chat/RAG và Grade Planning đã có API, validation và kiểm thử. Tóm tắt thiếu `DOCUMENT_CHAT`; Quiz Review, Comment, Recommendation, Extension và Portal thật chưa hoàn thiện. Database không thay thế kiểm tra token, consent hiện hành hoặc quyền Portal ở API. Cần chốt chiều vector/provider trước khi thêm ANN index.

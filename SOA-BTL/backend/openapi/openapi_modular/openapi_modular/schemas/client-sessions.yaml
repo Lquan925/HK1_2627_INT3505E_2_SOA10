@@ -8,10 +8,24 @@ ClientSessionResponse:
     session_token:
       type: string
       minLength: 32
-      description: Token ngẫu nhiên không đoán được (ít nhất 128 bit entropy); chỉ trả khi tạo.
+      description: Token opaque ngẫu nhiên (ít nhất 128 bit entropy); chỉ trả khi tạo phiên. Dùng
+        với header X-Session-Token và vẫn được chấp nhận song song với Bearer.
+    access_token:
+      type: string
+      nullable: true
+      description: JWT HS256 ngắn hạn (mặc định 15 phút) cho header Authorization Bearer. Chỉ trả khi
+        backend đã cấu hình JWT_SECRET. JWT không thay kiểm tra phiên trong database; phiên bị thu
+        hồi vẫn bị chặn.
+    token_type:
+      type: string
+      nullable: true
+      enum:
+      - Bearer
+      description: Kiểu access_token khi có; null khi backend chưa bật JWT.
     expires_at:
       type: string
       format: date-time
+      description: Thời điểm phiên ứng dụng hết hạn. JWT ngắn hạn không vượt quá mốc này.
   required:
   - client_session_id
   - session_token

@@ -17,6 +17,9 @@ dependencies = [
   "python-dotenv>=1,<2",
   "flask-swagger-ui>=5.34.1,<6",
   "waitress>=3.0.2,<4",
+  "openai>=2,<3",
+  "httpx>=0.27,<1",
+  "pypdf>=5,<7",
 ]
 
 [project.optional-dependencies]
