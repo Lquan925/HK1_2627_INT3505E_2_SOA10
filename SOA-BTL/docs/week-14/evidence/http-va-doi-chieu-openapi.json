@@ -1,0 +1,272 @@
+{
+  "git_commit": "7aeb123c77d2fe7144b6071bc1535761c78b84df",
+  "environment": "Flask test client, SQLite in memory (Auth and Grade Planning tables only, btrim shim).",
+  "data": "Synthetic session and manual grades; session tokens omitted.",
+  "openapi": {
+    "openapi_version": "3.0.3",
+    "api_version": "2.0.0",
+    "swagger_ui_status": 200,
+    "modular_spec_status": 200,
+    "matched_operations": 22,
+    "contract_operations": 22,
+    "flask_operations": 24,
+    "missing_operations": [],
+    "undocumented_operations": [
+      "GET /api/v1/learning-analyses",
+      "GET /api/v1/quiz-reviews"
+    ],
+    "sync_413_documented": false
+  },
+  "http_requests": [
+    {
+      "case": "create_session_a",
+      "method": "POST",
+      "path": "/api/v1/client-sessions",
+      "status": 201,
+      "response": {
+        "client_session_id": "691325fa-5c5f-4580-8e95-475c1c834569",
+        "expires_at": "2027-01-06T14:51:12.408986"
+      }
+    },
+    {
+      "case": "create_grade_goal",
+      "method": "POST",
+      "path": "/api/v1/grade-goals",
+      "status": 201,
+      "response": {
+        "course_id": "SOA-DEMO",
+        "data_source": "MANUAL",
+        "grading_rule": "WEIGHTED_AVERAGE",
+        "id": "4c2a8ab4-86bd-48c1-9840-cb16193bf151",
+        "max_scale": 10.0,
+        "quiz_group_id": null,
+        "scope_type": "COURSE_FINAL",
+        "target_score": 8.5,
+        "updated_at": "2026-12-07T14:51:12"
+      },
+      "request_body": {
+        "course_id": "SOA-DEMO",
+        "scope_type": "COURSE_FINAL",
+        "target_score": 8.5,
+        "max_scale": 10,
+        "grading_rule": "WEIGHTED_AVERAGE",
+        "data_source": "MANUAL"
+      }
+    },
+    {
+      "case": "list_grade_goals",
+      "method": "GET",
+      "path": "/api/v1/grade-goals?course_id=SOA-DEMO",
+      "status": 200,
+      "response": [
+        {
+          "course_id": "SOA-DEMO",
+          "data_source": "MANUAL",
+          "grading_rule": "WEIGHTED_AVERAGE",
+          "id": "4c2a8ab4-86bd-48c1-9840-cb16193bf151",
+          "max_scale": 10.0,
+          "quiz_group_id": null,
+          "scope_type": "COURSE_FINAL",
+          "target_score": 8.5,
+          "updated_at": "2026-12-07T14:51:12"
+        }
+      ]
+    },
+    {
+      "case": "calculate_feasible",
+      "method": "POST",
+      "path": "/api/v1/grade-goals/4c2a8ab4-86bd-48c1-9840-cb16193bf151/calculate",
+      "status": 200,
+      "response": {
+        "explanation": "Bạn cần đạt trung bình 8.50/10 ở 1 bài còn lại để hoàn thành mục tiêu 8.50 (điểm tối đa có thể đạt: 9.40).",
+        "goal_id": "4c2a8ab4-86bd-48c1-9840-cb16193bf151",
+        "is_feasible": true,
+        "max_possible_final_score": 9.4,
+        "required_avg_remaining_score": 8.5,
+        "target_score": 8.5
+      },
+      "request_body": {
+        "components": [
+          {
+            "name": "Giua ky",
+            "weight_percent": 40,
+            "max_score": 10,
+            "earned_score": 8.5,
+            "is_completed": true,
+            "data_source": "MANUAL"
+          },
+          {
+            "name": "Cuoi ky",
+            "weight_percent": 60,
+            "max_score": 10,
+            "earned_score": null,
+            "is_completed": false,
+            "data_source": "MANUAL"
+          }
+        ]
+      }
+    },
+    {
+      "case": "invalid_weight_sum",
+      "method": "POST",
+      "path": "/api/v1/grade-goals/4c2a8ab4-86bd-48c1-9840-cb16193bf151/calculate",
+      "status": 422,
+      "response": {
+        "details": {
+          "invalid_fields": [
+            "components"
+          ],
+          "total_weight_percent": 90.0
+        },
+        "error_code": "INVALID_GRADE_WEIGHTS",
+        "message": "Tổng trọng số phải bằng 100% (hiện tại: 90%)."
+      },
+      "request_body": {
+        "components": [
+          {
+            "name": "Giua ky",
+            "weight_percent": 40,
+            "max_score": 10,
+            "earned_score": 8.5,
+            "is_completed": true,
+            "data_source": "MANUAL"
+          },
+          {
+            "name": "Cuoi ky",
+            "weight_percent": 50,
+            "max_score": 10,
+            "earned_score": null,
+            "is_completed": false,
+            "data_source": "MANUAL"
+          }
+        ]
+      }
+    },
+    {
+      "case": "create_session_b",
+      "method": "POST",
+      "path": "/api/v1/client-sessions",
+      "status": 201,
+      "response": {
+        "client_session_id": "a498a62e-021e-4fc2-afb7-e0f0c44d1cf4",
+        "expires_at": "2027-01-06T14:51:12.440530"
+      }
+    },
+    {
+      "case": "cross_session",
+      "method": "POST",
+      "path": "/api/v1/grade-goals/4c2a8ab4-86bd-48c1-9840-cb16193bf151/calculate",
+      "status": 404,
+      "response": {
+        "details": null,
+        "error_code": "NOT_FOUND",
+        "message": "Không tìm thấy mục tiêu điểm số."
+      },
+      "request_body": {
+        "components": [
+          {
+            "name": "Giua ky",
+            "weight_percent": 40,
+            "max_score": 10,
+            "earned_score": 8.5,
+            "is_completed": true,
+            "data_source": "MANUAL"
+          },
+          {
+            "name": "Cuoi ky",
+            "weight_percent": 60,
+            "max_score": 10,
+            "earned_score": null,
+            "is_completed": false,
+            "data_source": "MANUAL"
+          }
+        ]
+      }
+    },
+    {
+      "case": "missing_session",
+      "method": "POST",
+      "path": "/api/v1/grade-goals/4c2a8ab4-86bd-48c1-9840-cb16193bf151/calculate",
+      "status": 401,
+      "response": {
+        "details": null,
+        "error_code": "UNAUTHORIZED",
+        "message": "Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token."
+      },
+      "request_body": {
+        "components": [
+          {
+            "name": "Giua ky",
+            "weight_percent": 40,
+            "max_score": 10,
+            "earned_score": 8.5,
+            "is_completed": true,
+            "data_source": "MANUAL"
+          },
+          {
+            "name": "Cuoi ky",
+            "weight_percent": 60,
+            "max_score": 10,
+            "earned_score": null,
+            "is_completed": false,
+            "data_source": "MANUAL"
+          }
+        ]
+      }
+    },
+    {
+      "case": "update_grade_goal",
+      "method": "PATCH",
+      "path": "/api/v1/grade-goals/4c2a8ab4-86bd-48c1-9840-cb16193bf151",
+      "status": 200,
+      "response": {
+        "course_id": "SOA-DEMO",
+        "data_source": "MANUAL",
+        "grading_rule": "WEIGHTED_AVERAGE",
+        "id": "4c2a8ab4-86bd-48c1-9840-cb16193bf151",
+        "max_scale": 10.0,
+        "quiz_group_id": null,
+        "scope_type": "COURSE_FINAL",
+        "target_score": 9.5,
+        "updated_at": "2026-12-07T14:51:12"
+      },
+      "request_body": {
+        "target_score": 9.5
+      }
+    },
+    {
+      "case": "calculate_infeasible",
+      "method": "POST",
+      "path": "/api/v1/grade-goals/4c2a8ab4-86bd-48c1-9840-cb16193bf151/calculate",
+      "status": 200,
+      "response": {
+        "explanation": "Mục tiêu 9.50 không khả thi vì ngay cả khi đạt điểm tối đa ở 1 bài còn lại, điểm cao nhất có thể đạt chỉ là 9.40/10 (cần trung bình 10.17).",
+        "goal_id": "4c2a8ab4-86bd-48c1-9840-cb16193bf151",
+        "is_feasible": false,
+        "max_possible_final_score": 9.4,
+        "required_avg_remaining_score": 10.166666666666666,
+        "target_score": 9.5
+      },
+      "request_body": {
+        "components": [
+          {
+            "name": "Giua ky",
+            "weight_percent": 40,
+            "max_score": 10,
+            "earned_score": 8.5,
+            "is_completed": true,
+            "data_source": "MANUAL"
+          },
+          {
+            "name": "Cuoi ky",
+            "weight_percent": 60,
+            "max_score": 10,
+            "earned_score": null,
+            "is_completed": false,
+            "data_source": "MANUAL"
+          }
+        ]
+      }
+    }
+  ]
+}

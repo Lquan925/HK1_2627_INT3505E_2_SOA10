@@ -1,5 +1,6 @@
 """Authorize, index and retrieve document content."""
 
+import re
 from collections.abc import Sequence
 from math import isfinite
 from uuid import uuid4
@@ -20,25 +21,79 @@ CHUNK_OVERLAP = 120
 SEARCH_PURPOSE = "KNOWLEDGE_SEARCH"
 SUMMARY_PURPOSE = "DOCUMENT_SUMMARY"
 
+PARAGRAPH_BREAK = re.compile(r"(?P<gap>\n(?:[^\S\n]*\n)+)")
+SENTENCE_BREAK = re.compile(r"""(?<=[.!?…])["'”’»）)\]]*(?P<gap>\s+)""")
+WHITESPACE = re.compile(r"\s+")
+
+
+def _text_spans(content, separator, start, end):
+    for match in separator.finditer(content, start, end):
+        yield start, match.start("gap")
+        start = match.end()
+    if start < end:
+        yield start, end
+
+
+def _split_oversized_sentence(content, start, end):
+    while end - start > CHUNK_SIZE:
+        limit = start + CHUNK_SIZE
+        line_break = content.rfind("\n", start + CHUNK_SIZE // 2, limit + 1)
+        spaces = list(WHITESPACE.finditer(content, start + 1, limit + 1))
+        if line_break == -1 and not spaces:
+            yield start, limit, None
+            start = limit - CHUNK_OVERLAP
+            continue
+
+        cut = line_break if line_break != -1 else spaces[-1].start()
+        yield start, cut, None
+        # Start the overlap at a word boundary, or skip it if no word fits.
+        overlap = WHITESPACE.search(content, max(start + 1, cut - CHUNK_OVERLAP), cut)
+        start = overlap.end() if overlap else WHITESPACE.match(content, cut).end()
+    if start < end:
+        yield start, end, None
+
+
+def _chunk_units(content):
+    for start, end in _text_spans(content, PARAGRAPH_BREAK, 0, len(content)):
+        sentences = list(_text_spans(content, SENTENCE_BREAK, start, end))
+        if end - start <= CHUNK_SIZE:
+            # Keep a paragraph intact and record its last sentence for overlap.
+            yield start, end, sentences[-1][0]
+            continue
+        for first, last in sentences:
+            if last - first <= CHUNK_SIZE:
+                yield first, last, first
+            else:
+                yield from _split_oversized_sentence(content, first, last)
+
+
+def _section_chunks(content):
+    if len(content) <= CHUNK_SIZE:
+        yield content
+        return
+
+    units = iter(_chunk_units(content))
+    start, end, sentence_start = next(units)
+    for unit_start, unit_end, unit_sentence_start in units:
+        if unit_end - start > CHUNK_SIZE:
+            yield content[start:end].strip()
+            start = unit_start
+            if (
+                sentence_start is not None
+                and end - sentence_start <= CHUNK_OVERLAP
+                and unit_end - sentence_start <= CHUNK_SIZE
+            ):
+                start = sentence_start
+        end, sentence_start = unit_end, unit_sentence_start
+    yield content[start:end].strip()
+
 
 def split_sections(sections):
     chunks = []
     for content, label in sections:
         content = content.replace("\r\n", "\n").replace("\r", "\n").strip()
-        start = 0
-        while start < len(content):
-            end = min(start + CHUNK_SIZE, len(content))
-            if end < len(content):
-                lower = start + CHUNK_SIZE // 2
-                boundary = max(content.rfind("\n", lower, end), content.rfind(" ", lower, end))
-                if boundary != -1:
-                    end = boundary
-            text = content[start:end].strip()
-            if text:
-                chunks.append((text, label))
-            if end == len(content):
-                break
-            start = end - CHUNK_OVERLAP
+        if content:
+            chunks.extend((text, label) for text in _section_chunks(content) if text)
     if not chunks:
         raise unreadable()
     return chunks

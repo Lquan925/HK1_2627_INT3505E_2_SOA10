@@ -1,0 +1,85 @@
+{
+  "git_commit": "7aeb123c77d2fe7144b6071bc1535761c78b84df",
+  "sqlite": "3.45.3",
+  "pytest": "9.2.0",
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "tests/integration/test_chat_rag.py::test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]",
+    "tests/integration/test_documents_auth_ai.py::test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]"
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "cases": {
+        "test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]": {
+          "outcome": "pass"
+        },
+        "test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]": {
+          "outcome": "pass"
+        }
+      }
+    },
+    {
+      "run": 2,
+      "cases": {
+        "test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]": {
+          "outcome": "pass"
+        },
+        "test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]": {
+          "outcome": "fail",
+          "check": "Message order / last message in history mismatch"
+        }
+      }
+    },
+    {
+      "run": 3,
+      "cases": {
+        "test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]": {
+          "outcome": "pass"
+        },
+        "test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]": {
+          "outcome": "pass"
+        }
+      }
+    },
+    {
+      "run": 4,
+      "cases": {
+        "test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]": {
+          "outcome": "fail",
+          "check": "Message order / last message in history mismatch"
+        },
+        "test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]": {
+          "outcome": "pass"
+        }
+      }
+    },
+    {
+      "run": 5,
+      "cases": {
+        "test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]": {
+          "outcome": "pass"
+        },
+        "test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]": {
+          "outcome": "pass"
+        }
+      }
+    },
+    {
+      "run": 6,
+      "cases": {
+        "test_rag_persists_full_sources_and_real_citation_and_followup[sqlite]": {
+          "outcome": "pass"
+        },
+        "test_reindex_keeps_old_cited_chunks_and_citation_snapshots[sqlite]": {
+          "outcome": "pass"
+        }
+      }
+    }
+  ]
+}
