@@ -1,5 +1,12 @@
 # AI Student Assistant
 
+## Tài liệu Sản phẩm & Bảo vệ Cuối kỳ (Final Release `v1.0.0`)
+
+- **Bắt đầu nhanh & Developer Experience:** [Quickstart & DX Guide](docs/quickstart.md)
+- **Quản lý vòng đời API (`v1 → v2`, deprecation, vận hành):** [API Lifecycle Plan](docs/lifecycle-plan.md)
+- **Báo cáo cuối kỳ & đóng góp nhóm:** [Báo cáo cuối kỳ](docs/final-report.md)
+- **Đặc tả API:** [OpenAPI modular](backend/openapi/openapi_modular/openapi_modular/openapi.yaml) · [OpenAPI gộp](backend/openapi/openapi.bundled.yaml) · Swagger UI tại `/docs/`
+
 ## Cập nhật hiện tại (05/12/2026)
 
 - **AI mặc định dùng Google Gemini**: Chỉ cần 1 `GEMINI_API_KEY` (tạo miễn phí tại [Google AI Studio](https://aistudio.google.com/apikey)) cho cả LLM (`gemini-3.5-flash-lite`) và Embedding (`gemini-embedding-001`, 1536 chiều). Vẫn hỗ trợ chuyển sang `openai` hoặc `ollama` qua biến môi trường. Xem cấu hình chi tiết tại [backend/README.md](backend/README.md#dùng-gemini-với-một-api-key).
