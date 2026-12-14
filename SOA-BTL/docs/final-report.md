@@ -2,7 +2,7 @@
 
 - **Phiên bản phát hành (Final Release):** `v1.0.0`
 - **Đặc tả API:** OpenAPI `3.0.3` ([openapi.yaml](../backend/openapi/openapi_modular/openapi_modular/openapi.yaml) | [openapi.bundled.yaml](../backend/openapi/openapi.bundled.yaml)) — `19` paths, `23` operations
-- **Tài liệu đi kèm Tuần 15:** [API Lifecycle Plan](lifecycle-plan.md) · [Quickstart & DX Guide](quickstart.md) · [Database ERD](database.md) · [API Contract Audit](api_contract_audit.md)
+- **Tài liệu đi kèm Tuần 15:** [API Lifecycle Plan](lifecycle-plan.md) · [Quickstart & DX Guide](quickstart.md) · [Security Review Report](security-review.md) · [Database ERD](database.md) · [API Contract Audit](api_contract_audit.md)
 
 ---
 
@@ -28,14 +28,16 @@
 1. **Kiến trúc hướng dịch vụ (SOA) & tách biệt trách nhiệm**:
    - Backend Flask tổ chức theo 7 module nghiệp vụ độc lập (`auth`, `documents`, `chat`, `quiz_review`, `comments`, `grade_planning`, `recommendations`), giao tiếp qua hợp đồng REST `/api/v1` thống nhất và định dạng lỗi chung `ErrorResponse`.
    - Tầng `integrations/` cô lập hoàn toàn kết nối tới nhà cung cấp AI (`gemini`, `openai`, `ollama`) và bộ kiểm tra quyền Portal (`PORTAL_ACCESS`), giúp thay đổi model AI chỉ qua biến môi trường mà không sửa code nghiệp vụ.
-2. **An toàn & Quyền riêng tư (Security by Design)**:
+2. **An toàn & Quyền riêng tư đa lớp (Defense-in-Depth — chi tiết tại [Security Review Report](security-review.md))**:
    - Không lưu plaintext token (chỉ lưu SHA-256 hash trong `client_sessions`) và không thu thập mật khẩu/cookie của UET Portal.
    - Bearer JWT HS256 kiểm tra chặt chữ ký (`hmac.compare_digest`), chặn `alg: none`, kiểm tra `iss`/`sub`/`exp`/`iat`, xử lý an toàn ký tự non-ASCII, và luôn đối chiếu DB nên thu hồi phiên chặn ngay JWT còn hạn.
-   - Cô lập dữ liệu theo `client_session_id` (trả `404`/`403` không tiết lộ tồn tại tài nguyên của phiên khác) và kiểm tra consent sống (`EXISTS`) ở mọi truy vấn.
+   - Cô lập dữ liệu theo `client_session_id` (trả `404`/`403` không tiết lộ tồn tại tài nguyên của phiên khác) và kiểm tra consent sống (`EXISTS`) ở mọi truy vấn + chống TOCTOU quanh lời gọi AI.
+   - **Bảo vệ biên HTTP & Audit Logging**: Đã tích hợp **Sliding-Window Rate Limiter** (`shared/rate_limit.py`, 4 tầng hạn mức trả chuẩn `429` + `Retry-After` theo OpenAPI), **HTTP Security Headers** (`Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`), **Input Validation Hardening** (giới hạn `max_content_length`, chặn NUL byte `\x00`, chặn overflow số), và **Structured Audit Logging** (`X-Request-ID` + `SecretRedactingFilter` tự che token/API key).
 3. **Chất lượng kiểm thử & Đánh giá hiệu năng**:
-   - **Backend Unit & Integration Tests**: `427 passed, 0 failed` trên SQLite (chạy không cần DB ngoài) và `745+ passed` khi chạy đủ bộ kiểm thử PostgreSQL/pgvector + `19/19` E2E tests.
-   - **Chrome Extension Tests (`node --test`)**: `67 passed, 0 failed` (bao gồm kiểm tra Bearer JWT, tự động refresh token single-flight, allowlist route, bảo mật tải PDF từ `s3.evgcloud.net`).
-   - *(Bổ sung từ Nam & Kiên khi tổng hợp bản nộp cuối)*: Liên kết báo cáo Coverage (`docs/test-results/test-report.md`), Performance/Load test p50/p95 (`docs/test-results/performance-evidence.md`) và Security Review (`docs/security-review.md`).
+   - **Security Review & Live Security Demo**: Đã hoàn thiện báo cáo [docs/security-review.md](security-review.md), kịch bản demo tái hiện [backend/scripts/demo_security.py](../backend/scripts/demo_security.py) và bằng chứng [security-demo-evidence.json](test-results/security-demo-evidence.json).
+   - **Backend Unit & Integration Tests**: Chạy pass toàn bộ suite (bao gồm `test_jwt.py`, `test_security_hardening.py`, `test_security_review.py`, `test_api_docs.py`, `test_chat_auth.py`, `test_documents_auth_ai.py`) cùng `19/19` E2E tests trên PostgreSQL/pgvector.
+   - **Chrome Extension Tests (`node --test`)**: `67 passed, 0 failed` (bao gồm Bearer JWT, tự động refresh token single-flight, allowlist route, bảo mật tải PDF từ `s3.evgcloud.net`).
+   - *(Đang chờ bổ sung từ Nam)*: Liên kết báo cáo Test Coverage (`docs/test-results/test-report.md`) và Performance/Load test p50/p95 (`docs/test-results/performance-evidence.md`).
 
 ---
 
@@ -44,7 +46,7 @@
 ### 3.1. Hạn chế kỹ thuật còn tồn tại
 1. **Xác minh ghi danh Portal thật (`PORTAL_ACCESS`)**: Do chưa có API/OAuth2 chính thức từ hệ thống đào tạo của trường, môi trường demo cục bộ phải dùng `LOCAL_DEMO_ENABLED=true` trên `127.0.0.1`. Cần thay bằng verifier chính thức trước khi triển khai nhiều người dùng.
 2. **Chỉ mục ANN cho `pgvector`**: Cột `document_chunks.embedding` hiện giữ dạng `vector` không cố định chiều để linh hoạt đổi model (Gemini 1536 / Ollama 768), chưa tạo HNSW/IVFFlat index. Khi dữ liệu lớn hàng chục nghìn chunk, cần chốt cố định chiều và thêm index ANN.
-3. **Middleware Rate Limiting & CI/CD**: Đặc tả OpenAPI đã khai báo `429 RateLimitError`, nhưng backend chưa gắn middleware rate limiter thực tế (như `Flask-Limiter` + Redis) và repo chưa cấu hình GitHub Actions CI tự động chạy test trên mỗi Pull Request.
+3. **Mở rộng Rate Limiting phân tán & CI/CD**: Bộ Rate Limiter hiện tại (`shared/rate_limit.py`) dùng sliding-window trên RAM (phù hợp mô hình 1 container Waitress); khi mở rộng production nhiều replica cần chuyển kho đếm sang Redis (`Flask-Limiter` + Nginx) và bổ sung GitHub Actions CI tự động chạy test trên mỗi Pull Request.
 4. **Phụ thuộc cấu trúc DOM Portal**: Bộ trích xuất nội dung của Chrome Extension dựa trên DOM Canvas/UET Portal; nếu cổng đào tạo thay đổi cấu trúc HTML, cần cập nhật `portal-adapters/`.
 
 ### 3.2. Bài học kinh nghiệm
@@ -67,8 +69,8 @@
 
 | Thành viên | Tài khoản Git | Số commit | Phạm vi kỹ thuật trực tiếp phụ trách |
 | --- | --- | :---: | --- |
-| **Quân** *(Trưởng nhóm)* | `Lquan925` | **37** | Điều phối kiến trúc & hợp đồng OpenAPI; triển khai Chat/RAG & client AI chung (Gemini/OpenAI/Ollama); hoàn thiện & bảo mật hóa JWT (`jwt.py`, refresh endpoint, Chrome Extension Bearer + auto-refresh); soạn **API Lifecycle Plan**, **Quickstart/DX Guide**, **Báo cáo cuối kỳ** và đóng gói Final Release `v1.0.0`. |
+| **Quân** *(Trưởng nhóm)* | `Lquan925` | **39** | Điều phối kiến trúc & hợp đồng OpenAPI; triển khai Chat/RAG & client AI chung (Gemini/OpenAI/Ollama); hoàn thiện & bảo mật hóa JWT (`jwt.py`, refresh endpoint, Chrome Extension Bearer + auto-refresh); soạn **API Lifecycle Plan**, **Quickstart/DX Guide**, **Báo cáo cuối kỳ** và đóng gói Final Release `v1.0.0`. |
+| **Kiên** | `dinhkien0701` | **19** | Thiết kế ERD & database 18 bảng, migration Alembic `0001_initial`, triển khai nền tảng Auth/Consent & Bearer JWT lõi; hoàn thiện **Security Hardening** (Sliding-Window Rate Limiter `429`, Security Headers, Structured Audit Logging + Secret Redaction, Input Validation), viết [Security Review Report](security-review.md) và script demo bảo mật. |
 | **Nam** | `Quách Nhật Nam` | **14** | Đối chiếu hợp đồng API ([api_contract_audit.md](api_contract_audit.md)), kiểm thử hệ thống & E2E trên PostgreSQL, xuất báo cáo Test Coverage và thực hiện Performance/Load testing (p50/p95, bottleneck). |
-| **Kiên** | `dinhkien0701` | **14** | Thiết kế ERD & database 18 bảng, migration Alembic `0001_initial`, triển khai nền tảng Auth/Consent & Bearer JWT lõi, thực hiện **Security Review** và kịch bản kiểm thử bảo mật. |
 | **Hưng** | `Hung` | **7** | Triển khai module Documents/Vector (`pgvector`, embedding, search, summary), cập nhật `docs/backlog.md`, thiết kế slide bảo vệ và phân tích tối ưu hóa truy vấn vector. |
 | **Tấn** | `tantung6` | **3** | Thiết kế & triển khai nghiệp vụ Grade Planning, Quiz Reviews & Comment Suggestions, hoàn thiện ví dụ OpenAPI/Postman và phối hợp minh họa thay đổi API ảnh hưởng consumer. |

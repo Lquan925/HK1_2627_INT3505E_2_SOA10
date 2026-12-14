@@ -226,7 +226,7 @@ with httpx.Client(base_url=BASE, timeout=60.0) as client:
 ### 6.1. Lộ trình nâng cấp kỹ thuật
 1. **Tích hợp xác thực nhà trường (`PORTAL_ACCESS` thật)**: Kết nối OAuth2/LTI hoặc API ghi danh chính thức của UET Portal để thay thế `LOCAL_DEMO_ENABLED`.
 2. **Tối ưu hiệu năng RAG & Streaming**: Chốt model embedding để tạo chỉ mục ANN (`HNSW`) trong `pgvector`, hỗ trợ phản hồi streaming (SSE) cho câu trả lời dài.
-3. **Bảo vệ lưu lượng & Tự động hóa CI/CD**: Bổ sung middleware Rate Limiting (`Flask-Limiter` + Redis) khớp mã lỗi `429 RateLimitError` trong OpenAPI và thiết lập GitHub Actions CI tự động chạy test + coverage + OpenAPI lint.
+3. **Mở rộng Rate Limiting phân tán & CI/CD**: Chuyển kho lưu Rate Limiter từ in-memory ([`shared/rate_limit.py`](../backend/src/student_assistant/shared/rate_limit.py)) sang Redis (`Flask-Limiter` + Nginx) khi chạy nhiều replica ở production và thiết lập GitHub Actions CI tự động chạy test + coverage + OpenAPI lint.
 
 ### 6.2. Đề xuất mô hình cung cấp dịch vụ (Nếu mở rộng thành Public / Campus API)
 
