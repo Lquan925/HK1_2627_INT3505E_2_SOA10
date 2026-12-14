@@ -1,0 +1,619 @@
+{
+  "date": "2026-12-14",
+  "timezone": "Asia/Saigon",
+  "revision": "e66701dfce4d02c34637a91ce0370726282ef9df",
+  "os": "Windows-11-10.0.22621-SP0",
+  "logical_cpus": 12,
+  "python": "3.12.8",
+  "waitress": "3.0.2",
+  "postgresql": "17.12 (Debian 17.12-1.pgdg12+1)",
+  "pgvector": "0.8.7",
+  "k6": "k6.exe v1.0.0 (commit/41b4984b75, go1.24.2, windows/amd64)",
+  "cpu": "Intel Core i5-12450HX, 8 cores and 12 logical processors",
+  "postgres_image": "pgvector/pgvector:0.8.7-pg17-bookworm",
+  "test_script_sha256": "a1888c39cd94d4a7ae57ec39fc3111270f30c511c062ca7b150646e8b6075996",
+  "setting": "HTTP loopback, Waitress process on Windows, isolated PostgreSQL in Docker Desktop. Audit log and rate limiting enabled. Mixed workload uses one distinct app session and manual grade goal per VU. Documents queries use the session scope and an empty list.",
+  "measurement": "Count requests starting after warmup inside the measurement window. Error means status or payload validation differs from expected. k6 Trend duration is used for HTTP percentiles. Flask percentiles use nearest rank over request IDs marked perf-measure. Queue warning counts and peaks are from Waitress logs for the entire scenario.",
+  "runs": [
+    {
+      "profile": "onboarding",
+      "vus": 1,
+      "warmup_seconds": 8,
+      "measurement_seconds": 48,
+      "think_seconds": 4,
+      "operations": {
+        "all": {
+          "requests": 12,
+          "p50_ms": 16.830550000000002,
+          "p95_ms": 23.657235,
+          "max_ms": 25.1369,
+          "requests_per_second": 0.25,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 0.25,
+          "successful_p50_ms": 16.830550000000002,
+          "successful_p95_ms": 23.657235
+        },
+        "create_session": {
+          "requests": 12,
+          "p50_ms": 16.830550000000002,
+          "p95_ms": 23.657235,
+          "max_ms": 25.1369,
+          "requests_per_second": 0.25,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 0.25,
+          "successful_p50_ms": 16.830550000000002,
+          "successful_p95_ms": 23.657235
+        }
+      },
+      "run": "onboarding",
+      "waitress_threads": 4,
+      "rate_limit_default_per_minute": 120,
+      "k6_elapsed_seconds": 56.422,
+      "queue_warning_events": 0,
+      "peak_logged_queue_depth": 0,
+      "k6_exit_code": 0,
+      "flask_audit": {
+        "samples": 12,
+        "p50_ms": 14.19,
+        "p95_ms": 21.34
+      },
+      "auth_mode": "opaque",
+      "jwt_configured": false,
+      "script_revision_note": "Initial run of the same onboarding scenario before adding AUTH_MODE. Success metrics equal the aggregate because all 12 responses succeeded.",
+      "http_status_counts": {
+        "201": 12
+      }
+    },
+    {
+      "profile": "mixed",
+      "auth_mode": "opaque",
+      "vus": 8,
+      "warmup_seconds": 10,
+      "measurement_seconds": 60,
+      "think_seconds": 0.8,
+      "operations": {
+        "all": {
+          "requests": 584,
+          "p50_ms": 8.699,
+          "p95_ms": 41.648085000000016,
+          "max_ms": 69.5816,
+          "requests_per_second": 9.733333333333333,
+          "errors": 256,
+          "error_rate": 0.4383561643835616,
+          "http_429": 256,
+          "successful_requests_per_second": 5.466666666666667,
+          "successful_p50_ms": 18.6879,
+          "successful_p95_ms": 47.623249999999985
+        },
+        "get_consents": {
+          "requests": 146,
+          "p50_ms": 9.352049999999998,
+          "p95_ms": 33.8823,
+          "max_ms": 57.6294,
+          "requests_per_second": 2.433333333333333,
+          "errors": 64,
+          "error_rate": 0.4383561643835616,
+          "http_429": 64,
+          "successful_requests_per_second": 1.3666666666666667,
+          "successful_p50_ms": 16.45035,
+          "successful_p95_ms": 38.05898500000001
+        },
+        "put_consent": {
+          "requests": 146,
+          "p50_ms": 19.084400000000002,
+          "p95_ms": 52.5466,
+          "max_ms": 69.5816,
+          "requests_per_second": 2.433333333333333,
+          "errors": 64,
+          "error_rate": 0.4383561643835616,
+          "http_429": 64,
+          "successful_requests_per_second": 1.3666666666666667,
+          "successful_p50_ms": 28.76425,
+          "successful_p95_ms": 55.497465000000005
+        },
+        "calculate_grade": {
+          "requests": 146,
+          "p50_ms": 7.452999999999999,
+          "p95_ms": 33.060950000000005,
+          "max_ms": 48.81,
+          "requests_per_second": 2.433333333333333,
+          "errors": 64,
+          "error_rate": 0.4383561643835616,
+          "http_429": 64,
+          "successful_requests_per_second": 1.3666666666666667,
+          "successful_p50_ms": 12.2716,
+          "successful_p95_ms": 38.50437
+        },
+        "list_documents": {
+          "requests": 146,
+          "p50_ms": 8.098749999999999,
+          "p95_ms": 37.04445,
+          "max_ms": 58.4192,
+          "requests_per_second": 2.433333333333333,
+          "errors": 64,
+          "error_rate": 0.4383561643835616,
+          "http_429": 64,
+          "successful_requests_per_second": 1.3666666666666667,
+          "successful_p50_ms": 14.8681,
+          "successful_p95_ms": 41.718695
+        }
+      },
+      "run": "nominal_opaque",
+      "waitress_threads": 4,
+      "rate_limit_default_per_minute": 120,
+      "k6_elapsed_seconds": 70.718,
+      "queue_warning_events": 115,
+      "peak_logged_queue_depth": 4,
+      "k6_exit_code": 99,
+      "flask_audit": {
+        "samples": 584,
+        "p50_ms": 4.83,
+        "p95_ms": 29.22
+      },
+      "http_status_counts": {
+        "200": 328,
+        "429": 256
+      },
+      "jwt_configured": true
+    },
+    {
+      "profile": "mixed",
+      "auth_mode": "bearer",
+      "vus": 8,
+      "warmup_seconds": 10,
+      "measurement_seconds": 60,
+      "think_seconds": 0.8,
+      "operations": {
+        "all": {
+          "requests": 577,
+          "p50_ms": 20.6746,
+          "p95_ms": 52.627679999999984,
+          "max_ms": 242.2901,
+          "requests_per_second": 9.616666666666667,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 9.616666666666667,
+          "successful_p50_ms": 20.6746,
+          "successful_p95_ms": 52.627679999999984
+        },
+        "get_consents": {
+          "requests": 145,
+          "p50_ms": 18.2717,
+          "p95_ms": 42.9096,
+          "max_ms": 63.0789,
+          "requests_per_second": 2.4166666666666665,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 2.4166666666666665,
+          "successful_p50_ms": 18.2717,
+          "successful_p95_ms": 42.9096
+        },
+        "put_consent": {
+          "requests": 144,
+          "p50_ms": 31.53215,
+          "p95_ms": 63.444754999999994,
+          "max_ms": 242.2901,
+          "requests_per_second": 2.4,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 2.4,
+          "successful_p50_ms": 31.53215,
+          "successful_p95_ms": 63.444754999999994
+        },
+        "calculate_grade": {
+          "requests": 144,
+          "p50_ms": 15.6409,
+          "p95_ms": 35.86996,
+          "max_ms": 59.146,
+          "requests_per_second": 2.4,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 2.4,
+          "successful_p50_ms": 15.6409,
+          "successful_p95_ms": 35.86996
+        },
+        "list_documents": {
+          "requests": 144,
+          "p50_ms": 16.984699999999997,
+          "p95_ms": 42.65345499999999,
+          "max_ms": 62.0185,
+          "requests_per_second": 2.4,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 2.4,
+          "successful_p50_ms": 16.984699999999997,
+          "successful_p95_ms": 42.65345499999999
+        }
+      },
+      "run": "nominal_bearer",
+      "waitress_threads": 4,
+      "rate_limit_default_per_minute": 120,
+      "k6_elapsed_seconds": 71.078,
+      "queue_warning_events": 153,
+      "peak_logged_queue_depth": 4,
+      "k6_exit_code": 0,
+      "flask_audit": {
+        "samples": 577,
+        "p50_ms": 11.91,
+        "p95_ms": 44.6
+      },
+      "http_status_counts": {
+        "200": 577
+      },
+      "jwt_configured": true
+    },
+    {
+      "profile": "mixed",
+      "auth_mode": "bearer",
+      "vus": 16,
+      "warmup_seconds": 8,
+      "measurement_seconds": 30,
+      "think_seconds": 0,
+      "operations": {
+        "all": {
+          "requests": 8616,
+          "p50_ms": 53.86695,
+          "p95_ms": 69.989175,
+          "max_ms": 93.9736,
+          "requests_per_second": 287.2,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 287.2,
+          "successful_p50_ms": 53.86695,
+          "successful_p95_ms": 69.989175
+        },
+        "get_consents": {
+          "requests": 2152,
+          "p50_ms": 52.90445,
+          "p95_ms": 61.84316499999999,
+          "max_ms": 76.9232,
+          "requests_per_second": 71.73333333333333,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.73333333333333,
+          "successful_p50_ms": 52.90445,
+          "successful_p95_ms": 61.84316499999999
+        },
+        "put_consent": {
+          "requests": 2155,
+          "p50_ms": 65.1367,
+          "p95_ms": 74.78676999999999,
+          "max_ms": 93.9736,
+          "requests_per_second": 71.83333333333333,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.83333333333333,
+          "successful_p50_ms": 65.1367,
+          "successful_p95_ms": 74.78676999999999
+        },
+        "calculate_grade": {
+          "requests": 2156,
+          "p50_ms": 51.179199999999994,
+          "p95_ms": 59.580600000000004,
+          "max_ms": 74.4373,
+          "requests_per_second": 71.86666666666666,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.86666666666666,
+          "successful_p50_ms": 51.179199999999994,
+          "successful_p95_ms": 59.580600000000004
+        },
+        "list_documents": {
+          "requests": 2153,
+          "p50_ms": 51.4873,
+          "p95_ms": 60.12564,
+          "max_ms": 78.0689,
+          "requests_per_second": 71.76666666666667,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.76666666666667,
+          "successful_p50_ms": 51.4873,
+          "successful_p95_ms": 60.12564
+        }
+      },
+      "run": "capacity_4_a",
+      "waitress_threads": 4,
+      "rate_limit_default_per_minute": 10000,
+      "k6_elapsed_seconds": 38.765,
+      "queue_warning_events": 10785,
+      "peak_logged_queue_depth": 14,
+      "k6_exit_code": 0,
+      "flask_audit": {
+        "samples": 8616,
+        "p50_ms": 7.69,
+        "p95_ms": 22.4
+      },
+      "http_status_counts": {
+        "200": 8616
+      },
+      "jwt_configured": true
+    },
+    {
+      "profile": "mixed",
+      "auth_mode": "bearer",
+      "vus": 16,
+      "warmup_seconds": 8,
+      "measurement_seconds": 30,
+      "think_seconds": 0,
+      "operations": {
+        "all": {
+          "requests": 8061,
+          "p50_ms": 54.7389,
+          "p95_ms": 87.2676,
+          "max_ms": 161.6938,
+          "requests_per_second": 268.7,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 268.7,
+          "successful_p50_ms": 54.7389,
+          "successful_p95_ms": 87.2676
+        },
+        "get_consents": {
+          "requests": 2014,
+          "p50_ms": 54.15375,
+          "p95_ms": 67.97669499999999,
+          "max_ms": 121.3148,
+          "requests_per_second": 67.13333333333334,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.13333333333334,
+          "successful_p50_ms": 54.15375,
+          "successful_p95_ms": 67.97669499999999
+        },
+        "put_consent": {
+          "requests": 2017,
+          "p50_ms": 78.9917,
+          "p95_ms": 96.96619999999999,
+          "max_ms": 161.6938,
+          "requests_per_second": 67.23333333333333,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.23333333333333,
+          "successful_p50_ms": 78.9917,
+          "successful_p95_ms": 96.96619999999999
+        },
+        "calculate_grade": {
+          "requests": 2016,
+          "p50_ms": 49.716499999999996,
+          "p95_ms": 62.985749999999996,
+          "max_ms": 107.3763,
+          "requests_per_second": 67.2,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.2,
+          "successful_p50_ms": 49.716499999999996,
+          "successful_p95_ms": 62.985749999999996
+        },
+        "list_documents": {
+          "requests": 2014,
+          "p50_ms": 50.69085,
+          "p95_ms": 63.828329999999994,
+          "max_ms": 93.6341,
+          "requests_per_second": 67.13333333333334,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.13333333333334,
+          "successful_p50_ms": 50.69085,
+          "successful_p95_ms": 63.828329999999994
+        }
+      },
+      "run": "capacity_8_a",
+      "waitress_threads": 8,
+      "rate_limit_default_per_minute": 10000,
+      "k6_elapsed_seconds": 38.735,
+      "queue_warning_events": 10233,
+      "peak_logged_queue_depth": 10,
+      "k6_exit_code": 0,
+      "flask_audit": {
+        "samples": 8061,
+        "p50_ms": 15.93,
+        "p95_ms": 47.51
+      },
+      "http_status_counts": {
+        "200": 8061
+      },
+      "jwt_configured": true
+    },
+    {
+      "profile": "mixed",
+      "auth_mode": "bearer",
+      "vus": 16,
+      "warmup_seconds": 8,
+      "measurement_seconds": 30,
+      "think_seconds": 0,
+      "operations": {
+        "all": {
+          "requests": 8126,
+          "p50_ms": 54.19695,
+          "p95_ms": 85.9363,
+          "max_ms": 140.3822,
+          "requests_per_second": 270.8666666666667,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 270.8666666666667,
+          "successful_p50_ms": 54.19695,
+          "successful_p95_ms": 85.9363
+        },
+        "get_consents": {
+          "requests": 2030,
+          "p50_ms": 53.599500000000006,
+          "p95_ms": 66.03306,
+          "max_ms": 98.6602,
+          "requests_per_second": 67.66666666666667,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.66666666666667,
+          "successful_p50_ms": 53.599500000000006,
+          "successful_p95_ms": 66.03306
+        },
+        "put_consent": {
+          "requests": 2031,
+          "p50_ms": 79.2655,
+          "p95_ms": 94.6888,
+          "max_ms": 140.3822,
+          "requests_per_second": 67.7,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.7,
+          "successful_p50_ms": 79.2655,
+          "successful_p95_ms": 94.6888
+        },
+        "calculate_grade": {
+          "requests": 2033,
+          "p50_ms": 49.5567,
+          "p95_ms": 61.87249999999999,
+          "max_ms": 113.7657,
+          "requests_per_second": 67.76666666666667,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.76666666666667,
+          "successful_p50_ms": 49.5567,
+          "successful_p95_ms": 61.87249999999999
+        },
+        "list_documents": {
+          "requests": 2032,
+          "p50_ms": 50.2114,
+          "p95_ms": 63.06825999999999,
+          "max_ms": 119.2777,
+          "requests_per_second": 67.73333333333333,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 67.73333333333333,
+          "successful_p50_ms": 50.2114,
+          "successful_p95_ms": 63.06825999999999
+        }
+      },
+      "run": "capacity_8_b",
+      "waitress_threads": 8,
+      "rate_limit_default_per_minute": 10000,
+      "k6_elapsed_seconds": 38.75,
+      "queue_warning_events": 10273,
+      "peak_logged_queue_depth": 10,
+      "k6_exit_code": 0,
+      "flask_audit": {
+        "samples": 8126,
+        "p50_ms": 15.78,
+        "p95_ms": 47.23
+      },
+      "http_status_counts": {
+        "200": 8126
+      },
+      "jwt_configured": true
+    },
+    {
+      "profile": "mixed",
+      "auth_mode": "bearer",
+      "vus": 16,
+      "warmup_seconds": 8,
+      "measurement_seconds": 30,
+      "think_seconds": 0,
+      "operations": {
+        "all": {
+          "requests": 8615,
+          "p50_ms": 53.9607,
+          "p95_ms": 70.10637999999999,
+          "max_ms": 94.1259,
+          "requests_per_second": 287.1666666666667,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 287.1666666666667,
+          "successful_p50_ms": 53.9607,
+          "successful_p95_ms": 70.10637999999999
+        },
+        "get_consents": {
+          "requests": 2154,
+          "p50_ms": 52.713750000000005,
+          "p95_ms": 61.895224999999996,
+          "max_ms": 77.3847,
+          "requests_per_second": 71.8,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.8,
+          "successful_p50_ms": 52.713750000000005,
+          "successful_p95_ms": 61.895224999999996
+        },
+        "put_consent": {
+          "requests": 2154,
+          "p50_ms": 65.3348,
+          "p95_ms": 75.145725,
+          "max_ms": 94.1259,
+          "requests_per_second": 71.8,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.8,
+          "successful_p50_ms": 65.3348,
+          "successful_p95_ms": 75.145725
+        },
+        "calculate_grade": {
+          "requests": 2152,
+          "p50_ms": 51.30525,
+          "p95_ms": 60.03874,
+          "max_ms": 79.932,
+          "requests_per_second": 71.73333333333333,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.73333333333333,
+          "successful_p50_ms": 51.30525,
+          "successful_p95_ms": 60.03874
+        },
+        "list_documents": {
+          "requests": 2155,
+          "p50_ms": 51.3698,
+          "p95_ms": 60.92791,
+          "max_ms": 75.7732,
+          "requests_per_second": 71.83333333333333,
+          "errors": 0,
+          "error_rate": 0,
+          "http_429": 0,
+          "successful_requests_per_second": 71.83333333333333,
+          "successful_p50_ms": 51.3698,
+          "successful_p95_ms": 60.92791
+        }
+      },
+      "run": "capacity_4_b",
+      "waitress_threads": 4,
+      "rate_limit_default_per_minute": 10000,
+      "k6_elapsed_seconds": 38.734,
+      "queue_warning_events": 10901,
+      "peak_logged_queue_depth": 14,
+      "k6_exit_code": 0,
+      "flask_audit": {
+        "samples": 8615,
+        "p50_ms": 7.7,
+        "p95_ms": 22.46
+      },
+      "http_status_counts": {
+        "200": 8615
+      },
+      "jwt_configured": true
+    }
+  ]
+}
