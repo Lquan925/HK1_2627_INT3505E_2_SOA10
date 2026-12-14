@@ -61,6 +61,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClientSessionResponse'
+              example:
+                client_session_id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+                session_token: st_live_8f92a4c7e1d04b69a82f3c1e7b5a9042
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YjFkZWI0ZC0zYjdkLTRiYWQtOWJkZC0yYjBkN2IzZGNiNmQifQ.signature
+                token_type: Bearer
+                expires_at: '2026-12-21T14:00:00+00:00'
         '429':
           $ref: '#/components/responses/RateLimitError'
         '503':
@@ -95,6 +101,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccessTokenResponse'
+              example:
+                client_session_id: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d
+                access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YjFkZWI0ZC0zYjdkLTRiYWQtOWJkZC0yYjBkN2IzZGNiNmQiLCJleHAiOjE3OTc4NjI1MDB9.signature
+                token_type: Bearer
+                expires_at: '2026-12-14T14:15:00+00:00'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '503':
@@ -113,6 +124,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/DataConsent'
+              example:
+              - id: 5f2a9c18-1122-4c33-9d44-a1b2c3d4e5f6
+                data_category: COURSE_DOCUMENTS
+                purpose: KNOWLEDGE_QA
+                is_granted: true
+                scope:
+                  type: SELECTED_COURSES
+                  course_ids:
+                  - INT3306
+                updated_at: '2026-12-14T14:05:00+00:00'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '429':
@@ -130,6 +151,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateConsentRequest'
+            example:
+              data_category: COURSE_DOCUMENTS
+              purpose: KNOWLEDGE_QA
+              is_granted: true
+              scope:
+                type: SELECTED_COURSES
+                course_ids:
+                - INT3306
       responses:
         '200':
           description: Cập nhật quyền thành công
@@ -137,6 +166,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataConsent'
+              example:
+                id: 5f2a9c18-1122-4c33-9d44-a1b2c3d4e5f6
+                data_category: COURSE_DOCUMENTS
+                purpose: KNOWLEDGE_QA
+                is_granted: true
+                scope:
+                  type: SELECTED_COURSES
+                  course_ids:
+                  - INT3306
+                updated_at: '2026-12-14T14:05:00+00:00'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -160,6 +199,19 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SyncDocumentRequest'
+            example:
+              course_id: INT3306
+              external_doc_id: portal_doc_1024
+              title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+              purpose: KNOWLEDGE_QA
+              source_url: https://portal.example.edu/courses/INT3306/files/1024
+              source_revision: rev-1
+              is_partial_content: false
+              sections:
+              - text: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server,
+                  Stateless, Cacheable, Uniform Interface, Layered System và Code
+                  on Demand.
+                location_label: Slide 3
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/SyncDocumentFileRequest'
@@ -170,6 +222,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentMetadata'
+              example:
+                id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                course_id: INT3306
+                external_doc_id: portal_doc_1024
+                title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                index_status: INDEXED
+                created_at: '2026-12-14T14:00:00+00:00'
+                is_partial_content: false
+                source_url: https://portal.example.edu/courses/INT3306/files/1024
+                source_revision: rev-1
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -182,6 +244,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentMetadata'
+              example:
+                id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                course_id: INT3306
+                external_doc_id: portal_doc_1024
+                title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                index_status: INDEXED
+                created_at: '2026-12-14T14:00:00+00:00'
+                is_partial_content: false
+                source_url: https://portal.example.edu/courses/INT3306/files/1024
+                source_revision: rev-2
         '422':
           $ref: '#/components/responses/UnprocessableEntityError'
         '503':
@@ -230,6 +302,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/DocumentMetadata'
+              example:
+              - id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                course_id: INT3306
+                external_doc_id: portal_doc_1024
+                title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                index_status: INDEXED
+                created_at: '2026-12-14T14:00:00+00:00'
+                is_partial_content: false
+                source_url: https://portal.example.edu/courses/INT3306/files/1024
+                source_revision: rev-1
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -302,6 +384,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/SearchResultItem'
+              example:
+              - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                course_id: INT3306
+                snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server,
+                  Stateless...
+                location_label: Slide 3
+                relevance_score: 0.91
+                source_url: https://portal.example.edu/courses/INT3306/files/1024
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -329,6 +421,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SummarizeRequest'
+            example:
+              document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+              course_id: INT3306
+              topic: Nguyên tắc thiết kế Stateless
+              detail_level: SHORT
       responses:
         '200':
           description: Bản tóm tắt bám sát nội dung tài liệu nguồn
@@ -336,6 +433,20 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SummarizeResponse'
+              example:
+                summary: Nguyên tắc Stateless yêu cầu mỗi request từ client lên server
+                  phải chứa đầy đủ thông tin cần thiết để xử lý, không phụ thuộc trạng
+                  thái phiên trên server.
+                session_id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+                is_partial_content: false
+                coverage_note: Đã tóm tắt trên toàn bộ 1/1 tài liệu được chọn.
+                citations:
+                - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                  document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                  document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                  location_label: Slide 3
+                  quoted_snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server,
+                    Stateless...
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -400,6 +511,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChatSession'
+              example:
+              - id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+                course_id: INT3306
+                course_name: Kiến trúc hướng dịch vụ
+                mode: COURSE_CONTEXT
+                created_at: '2026-12-14T14:00:00+00:00'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '503':
@@ -423,6 +540,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateChatSessionRequest'
+            example:
+              mode: COURSE_CONTEXT
+              course_id: INT3306
+              course_name: Kiến trúc hướng dịch vụ
       responses:
         '201':
           description: Tạo phiên hội thoại thành công
@@ -430,6 +551,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatSession'
+              example:
+                id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+                course_id: INT3306
+                course_name: Kiến trúc hướng dịch vụ
+                mode: COURSE_CONTEXT
+                created_at: '2026-12-14T14:00:00+00:00'
         '413':
           description: Body lớn hơn 16 KiB (REQUEST_TOO_LARGE).
           content:
@@ -484,6 +611,35 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/ChatMessageResponse'
+              example:
+              - id: a1b2c3d4-0001-4000-8000-000000000001
+                role: USER
+                content: Sự khác biệt chính giữa REST và SOAP là gì?
+                has_external_knowledge: false
+                external_knowledge_note: null
+                answer_status: null
+                message_type: CHAT
+                is_partial_content: false
+                coverage_note: null
+                citations: []
+                created_at: '2026-12-14T14:01:00+00:00'
+              - id: a1b2c3d4-0002-4000-8000-000000000002
+                role: ASSISTANT
+                content: Theo tài liệu môn học, REST là phong cách kiến trúc hướng
+                  tài nguyên sử dụng HTTP chuẩn, còn SOAP là giao thức dựa trên XML.
+                has_external_knowledge: false
+                external_knowledge_note: null
+                answer_status: ANSWERED
+                message_type: CHAT
+                is_partial_content: false
+                coverage_note: null
+                citations:
+                - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                  document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                  document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                  location_label: Slide 3
+                  quoted_snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc...
+                created_at: '2026-12-14T14:01:02+00:00'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '503':
@@ -520,6 +676,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/SendMessageRequest'
+            example:
+              content: Sự khác biệt chính giữa REST và SOAP là gì?
+              document_ids:
+              - eba1aa66-a675-46e5-995f-b1dabd0210fb
       responses:
         '200':
           description: Tin nhắn ASSISTANT từ LLM, kèm nguồn khi có
@@ -527,6 +687,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ChatMessageResponse'
+              example:
+                id: a1b2c3d4-0002-4000-8000-000000000002
+                role: ASSISTANT
+                content: Theo tài liệu môn học, REST là phong cách kiến trúc hướng
+                  tài nguyên sử dụng HTTP chuẩn, còn SOAP là giao thức dựa trên XML.
+                has_external_knowledge: false
+                external_knowledge_note: null
+                answer_status: ANSWERED
+                message_type: CHAT
+                is_partial_content: false
+                coverage_note: null
+                citations:
+                - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                  document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                  document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                  location_label: Slide 3
+                  quoted_snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc...
+                created_at: '2026-12-14T14:01:02+00:00'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -581,6 +759,25 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateQuizReviewRequest'
+            example:
+              course_id: INT3306
+              external_quiz_id: quiz_midterm_01
+              quiz_title: Bài kiểm tra giữa kỳ 1
+              quiz_status: GRADED
+              data_source: MANUAL
+              is_complete_attempt: true
+              portal_official_score: 7.5
+              portal_max_score: 10.0
+              items:
+              - question_number: 4
+                question_type: ESSAY
+                question_text: Trình bày vai trò của API Gateway trong kiến trúc Microservices.
+                student_answer: API Gateway là điểm vào duy nhất giúp định tuyến request
+                  và xác thực người dùng.
+                correct_answer_or_rubric: 'Nêu được 3 ý: Single entry point/Routing
+                  (0.5đ), Authentication/Rate limiting (0.5đ).'
+                official_points: 0.5
+                max_points: 1.0
       responses:
         '201':
           description: Kết quả phân tích từng câu hỏi và đối chiếu với điểm chính
@@ -589,6 +786,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QuizReviewResponse'
+              example:
+                id: 8c9d0e1f-2233-4a44-9b55-6677889900aa
+                course_id: INT3306
+                external_quiz_id: quiz_midterm_01
+                portal_attempt_id: null
+                quiz_title: Bài kiểm tra giữa kỳ 1
+                disclaimer: Kết quả đánh giá của AI chỉ mang tính chất tham khảo,
+                  không thay thế điểm chính thức của giảng viên.
+                official_total_score: 0.5
+                ai_estimated_total_score: 1.0
+                has_complete_rubric: true
+                assessment_status: COMPLETE
+                portal_official_score: 7.5
+                portal_max_score: 10.0
+                data_source: MANUAL
+                assessment_limitations: null
+                created_at: '2026-12-14T14:15:00+00:00'
+                items:
+                - id: 11223344-5566-4777-8888-999900001111
+                  question_number: 4
+                  official_points: 0.5
+                  ai_estimated_points: 1.0
+                  is_discrepant: true
+                  explanation: Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác
+                    thực theo rubric.
+                  max_points: 1.0
+                  assessment_limitations: null
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -629,6 +853,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/QuizReviewResponse'
+              example:
+                id: 8c9d0e1f-2233-4a44-9b55-6677889900aa
+                course_id: INT3306
+                external_quiz_id: quiz_midterm_01
+                portal_attempt_id: null
+                quiz_title: Bài kiểm tra giữa kỳ 1
+                disclaimer: Kết quả đánh giá của AI chỉ mang tính chất tham khảo,
+                  không thay thế điểm chính thức của giảng viên.
+                official_total_score: 0.5
+                ai_estimated_total_score: 1.0
+                has_complete_rubric: true
+                assessment_status: COMPLETE
+                portal_official_score: 7.5
+                portal_max_score: 10.0
+                data_source: MANUAL
+                assessment_limitations: null
+                created_at: '2026-12-14T14:15:00+00:00'
+                items:
+                - id: 11223344-5566-4777-8888-999900001111
+                  question_number: 4
+                  official_points: 0.5
+                  ai_estimated_points: 1.0
+                  is_discrepant: true
+                  explanation: Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác
+                    thực theo rubric.
+                  max_points: 1.0
+                  assessment_limitations: null
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -663,6 +914,11 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CommentSuggestionRequest'
+            example:
+              purpose: REQUEST_REGRADE
+              tone: FORMAL
+              question_numbers:
+              - 4
       responses:
         '200':
           description: Nội dung comment gợi ý được sinh tức thời (không lưu DB)
@@ -670,6 +926,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CommentSuggestionResponse'
+              example:
+                suggested_comment: Em chào thầy/cô, em xin phép nhờ thầy/cô xem lại
+                  giúp em câu 4 của Bài kiểm tra giữa kỳ 1 ạ. Trong bài em có trình
+                  bày cả hai ý định tuyến và xác thực của API Gateway theo rubric.
+                  Em cảm ơn thầy/cô ạ.
+                disclaimer: Nội dung comment chỉ mang tính gợi ý; sinh viên tự kiểm
+                  tra và chịu trách nhiệm khi gửi giảng viên.
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -718,6 +981,16 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/GradeGoalResponse'
+              example:
+              - id: f30d8a4c-9696-55f8-9b41-e830491164f0
+                course_id: INT3306
+                scope_type: QUIZ_AVERAGE
+                quiz_group_id: quizzes-semester-1
+                target_score: 8.0
+                max_scale: 10.0
+                grading_rule: WEIGHTED_AVERAGE
+                data_source: MANUAL
+                updated_at: '2026-12-14T14:10:00+00:00'
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':
@@ -738,6 +1011,14 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateGradeGoalRequest'
+            example:
+              course_id: INT3306
+              scope_type: QUIZ_AVERAGE
+              quiz_group_id: quizzes-semester-1
+              target_score: 8.0
+              max_scale: 10.0
+              grading_rule: WEIGHTED_AVERAGE
+              data_source: MANUAL
       responses:
         '201':
           description: Lưu mục tiêu điểm số thành công
@@ -745,6 +1026,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GradeGoalResponse'
+              example:
+                id: f30d8a4c-9696-55f8-9b41-e830491164f0
+                course_id: INT3306
+                scope_type: QUIZ_AVERAGE
+                quiz_group_id: quizzes-semester-1
+                target_score: 8.0
+                max_scale: 10.0
+                grading_rule: WEIGHTED_AVERAGE
+                data_source: MANUAL
+                updated_at: '2026-12-14T14:10:00+00:00'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -784,6 +1075,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateGradeGoalRequest'
+            example:
+              target_score: 8.5
       responses:
         '200':
           description: Cập nhật mục tiêu điểm thành công
@@ -791,6 +1084,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GradeGoalResponse'
+              example:
+                id: f30d8a4c-9696-55f8-9b41-e830491164f0
+                course_id: INT3306
+                scope_type: QUIZ_AVERAGE
+                quiz_group_id: quizzes-semester-1
+                target_score: 8.5
+                max_scale: 10.0
+                grading_rule: WEIGHTED_AVERAGE
+                data_source: MANUAL
+                updated_at: '2026-12-14T14:12:00+00:00'
         '400':
           $ref: '#/components/responses/BadRequestError'
         '404':
@@ -842,6 +1145,38 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CalculateGradeRequest'
+            example:
+              components:
+              - name: Quiz 1
+                weight_percent: 20
+                max_score: 10
+                earned_score: 7.0
+                is_completed: true
+                data_source: MANUAL
+              - name: Quiz 2
+                weight_percent: 20
+                max_score: 10
+                earned_score: 8.0
+                is_completed: true
+                data_source: MANUAL
+              - name: Quiz 3
+                weight_percent: 20
+                max_score: 10
+                earned_score: 9.0
+                is_completed: true
+                data_source: MANUAL
+              - name: Quiz 4
+                weight_percent: 20
+                max_score: 10
+                earned_score: null
+                is_completed: false
+                data_source: MANUAL
+              - name: Quiz 5
+                weight_percent: 20
+                max_score: 10
+                earned_score: null
+                is_completed: false
+                data_source: MANUAL
       responses:
         '200':
           description: Kết quả dự tính điểm số và đánh giá tính khả thi
@@ -849,6 +1184,14 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GradeCalculationResponse'
+              example:
+                goal_id: f30d8a4c-9696-55f8-9b41-e830491164f0
+                target_score: 8.0
+                is_feasible: true
+                required_avg_remaining_score: 8.0
+                max_possible_final_score: 8.8
+                explanation: Bạn cần đạt trung bình 8/10 ở 2 bài còn lại để hoàn thành
+                  mục tiêu 8 (điểm tối đa có thể đạt 8.8).
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -872,6 +1215,20 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateLearningAnalysisRequest'
+            example:
+              course_id: INT3306
+              focus_topic: Thiết kế OpenAPI & REST
+              evidence:
+              - external_quiz_id: quiz_midterm_01
+                question_number: 4
+                topic_name: Nguyên tắc Stateless và HTTP Status Codes
+                question_text: Phân biệt mã lỗi 400 và 422 trong REST API.
+                student_answer: Cả hai đều là lỗi hệ thống 500.
+                official_points: 0.0
+                max_points: 1.0
+                data_source: MANUAL
+              document_ids:
+              - eba1aa66-a675-46e5-995f-b1dabd0210fb
       responses:
         '201':
           description: Kết quả phân tích điểm yếu theo chủ đề và gợi ý ôn tập
@@ -879,6 +1236,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LearningAnalysisResponse'
+              example:
+                id: 7a8b9c0d-1122-4e33-8f44-1234567890ab
+                course_id: INT3306
+                focus_topic: Thiết kế OpenAPI & REST
+                has_sufficient_data: true
+                data_limitations: null
+                created_at: '2026-12-14T14:20:00+00:00'
+                recommendations:
+                - priority_rank: 1
+                  topic_id: 2c3d4e5f-6677-4888-9999-abcdef012345
+                  topic_name: Nguyên tắc Stateless và HTTP Status Codes
+                  weakness_reason: Trả lời sai câu hỏi phân biệt mã lỗi 400 và 422
+                    (0.0/1.0 điểm).
+                  study_advice: Ôn lại cách phân biệt lỗi cú pháp đầu vào (400) với
+                    lỗi nghiệp vụ (422).
+                  related_document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                  related_document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                  related_document_note: null
+                  observed_evidence:
+                  - 'Quiz quiz_midterm_01 câu 4: đạt 0.0/1.0 điểm khi phân biệt mã
+                    lỗi 400 và 422.'
+                  ai_inference: Sinh viên đang nhầm lẫn giữa nhóm lỗi client (4xx)
+                    và lỗi server (5xx).
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -919,6 +1299,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LearningAnalysisResponse'
+              example:
+                id: 7a8b9c0d-1122-4e33-8f44-1234567890ab
+                course_id: INT3306
+                focus_topic: Thiết kế OpenAPI & REST
+                has_sufficient_data: true
+                data_limitations: null
+                created_at: '2026-12-14T14:20:00+00:00'
+                recommendations:
+                - priority_rank: 1
+                  topic_id: 2c3d4e5f-6677-4888-9999-abcdef012345
+                  topic_name: Nguyên tắc Stateless và HTTP Status Codes
+                  weakness_reason: Trả lời sai câu hỏi phân biệt mã lỗi 400 và 422
+                    (0.0/1.0 điểm).
+                  study_advice: Ôn lại cách phân biệt lỗi cú pháp đầu vào (400) với
+                    lỗi nghiệp vụ (422).
+                  related_document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                  related_document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                  related_document_note: null
+                  observed_evidence:
+                  - 'Quiz quiz_midterm_01 câu 4: đạt 0.0/1.0 điểm khi phân biệt mã
+                    lỗi 400 và 422.'
+                  ai_inference: Sinh viên đang nhầm lẫn giữa nhóm lỗi client (4xx)
+                    và lỗi server (5xx).
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '404':
@@ -958,6 +1361,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DocumentChunkDetail'
+              example:
+                chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                course_id: INT3306
+                chunk_index: 0
+                content: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server,
+                  Stateless, Cacheable, Uniform Interface, Layered System và Code
+                  on Demand.
+                location_label: Slide 3
+                source_url: https://portal.example.edu/courses/INT3306/files/1024
         '401':
           $ref: '#/components/responses/UnauthorizedError'
         '403':

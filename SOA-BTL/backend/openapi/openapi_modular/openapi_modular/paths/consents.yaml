@@ -12,6 +12,16 @@
               type: array
               items:
                 $ref: ../schemas/consents.yaml#/DataConsent
+            example:
+            - id: 5f2a9c18-1122-4c33-9d44-a1b2c3d4e5f6
+              data_category: COURSE_DOCUMENTS
+              purpose: KNOWLEDGE_QA
+              is_granted: true
+              scope:
+                type: SELECTED_COURSES
+                course_ids:
+                - INT3306
+              updated_at: '2026-12-14T14:05:00+00:00'
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '429':
@@ -28,6 +38,14 @@
         application/json:
           schema:
             $ref: ../schemas/consents.yaml#/UpdateConsentRequest
+          example:
+            data_category: COURSE_DOCUMENTS
+            purpose: KNOWLEDGE_QA
+            is_granted: true
+            scope:
+              type: SELECTED_COURSES
+              course_ids:
+              - INT3306
     responses:
       '200':
         description: Cập nhật quyền thành công
@@ -35,6 +53,16 @@
           application/json:
             schema:
               $ref: ../schemas/consents.yaml#/DataConsent
+            example:
+              id: 5f2a9c18-1122-4c33-9d44-a1b2c3d4e5f6
+              data_category: COURSE_DOCUMENTS
+              purpose: KNOWLEDGE_QA
+              is_granted: true
+              scope:
+                type: SELECTED_COURSES
+                course_ids:
+                - INT3306
+              updated_at: '2026-12-14T14:05:00+00:00'
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':

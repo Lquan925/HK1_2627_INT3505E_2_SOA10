@@ -9,6 +9,20 @@
         application/json:
           schema:
             $ref: ../schemas/recommendations.yaml#/CreateLearningAnalysisRequest
+          example:
+            course_id: INT3306
+            focus_topic: Thiết kế OpenAPI & REST
+            evidence:
+            - external_quiz_id: quiz_midterm_01
+              question_number: 4
+              topic_name: Nguyên tắc Stateless và HTTP Status Codes
+              question_text: Phân biệt mã lỗi 400 và 422 trong REST API.
+              student_answer: Cả hai đều là lỗi hệ thống 500.
+              official_points: 0.0
+              max_points: 1.0
+              data_source: MANUAL
+            document_ids:
+            - eba1aa66-a675-46e5-995f-b1dabd0210fb
     responses:
       '201':
         description: Kết quả phân tích điểm yếu theo chủ đề và gợi ý ôn tập
@@ -16,6 +30,25 @@
           application/json:
             schema:
               $ref: ../schemas/recommendations.yaml#/LearningAnalysisResponse
+            example:
+              id: 7a8b9c0d-1122-4e33-8f44-1234567890ab
+              course_id: INT3306
+              focus_topic: Thiết kế OpenAPI & REST
+              has_sufficient_data: true
+              data_limitations: null
+              created_at: '2026-12-14T14:20:00+00:00'
+              recommendations:
+              - priority_rank: 1
+                topic_id: 2c3d4e5f-6677-4888-9999-abcdef012345
+                topic_name: Nguyên tắc Stateless và HTTP Status Codes
+                weakness_reason: Trả lời sai câu hỏi phân biệt mã lỗi 400 và 422 (0.0/1.0 điểm).
+                study_advice: Ôn lại cách phân biệt lỗi cú pháp đầu vào (400) với lỗi nghiệp vụ (422).
+                related_document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                related_document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                related_document_note: null
+                observed_evidence:
+                - 'Quiz quiz_midterm_01 câu 4: đạt 0.0/1.0 điểm khi phân biệt mã lỗi 400 và 422.'
+                ai_inference: Sinh viên đang nhầm lẫn giữa nhóm lỗi client (4xx) và lỗi server (5xx).
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -55,6 +88,25 @@
           application/json:
             schema:
               $ref: ../schemas/recommendations.yaml#/LearningAnalysisResponse
+            example:
+              id: 7a8b9c0d-1122-4e33-8f44-1234567890ab
+              course_id: INT3306
+              focus_topic: Thiết kế OpenAPI & REST
+              has_sufficient_data: true
+              data_limitations: null
+              created_at: '2026-12-14T14:20:00+00:00'
+              recommendations:
+              - priority_rank: 1
+                topic_id: 2c3d4e5f-6677-4888-9999-abcdef012345
+                topic_name: Nguyên tắc Stateless và HTTP Status Codes
+                weakness_reason: Trả lời sai câu hỏi phân biệt mã lỗi 400 và 422 (0.0/1.0 điểm).
+                study_advice: Ôn lại cách phân biệt lỗi cú pháp đầu vào (400) với lỗi nghiệp vụ (422).
+                related_document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                related_document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                related_document_note: null
+                observed_evidence:
+                - 'Quiz quiz_midterm_01 câu 4: đạt 0.0/1.0 điểm khi phân biệt mã lỗi 400 và 422.'
+                ai_inference: Sinh viên đang nhầm lẫn giữa nhóm lỗi client (4xx) và lỗi server (5xx).
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '404':

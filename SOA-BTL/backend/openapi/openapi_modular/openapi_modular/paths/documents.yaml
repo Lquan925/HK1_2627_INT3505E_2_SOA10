@@ -9,6 +9,17 @@
         application/json:
           schema:
             $ref: ../schemas/documents.yaml#/SyncDocumentRequest
+          example:
+            course_id: INT3306
+            external_doc_id: portal_doc_1024
+            title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+            purpose: KNOWLEDGE_QA
+            source_url: https://portal.example.edu/courses/INT3306/files/1024
+            source_revision: rev-1
+            is_partial_content: false
+            sections:
+            - text: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.
+              location_label: Slide 3
         multipart/form-data:
           schema:
             $ref: ../schemas/documents.yaml#/SyncDocumentFileRequest
@@ -19,6 +30,16 @@
           application/json:
             schema:
               $ref: ../schemas/documents.yaml#/DocumentMetadata
+            example:
+              id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+              course_id: INT3306
+              external_doc_id: portal_doc_1024
+              title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+              index_status: INDEXED
+              created_at: '2026-12-14T14:00:00+00:00'
+              is_partial_content: false
+              source_url: https://portal.example.edu/courses/INT3306/files/1024
+              source_revision: rev-1
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -31,6 +52,16 @@
           application/json:
             schema:
               $ref: ../schemas/documents.yaml#/DocumentMetadata
+            example:
+              id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+              course_id: INT3306
+              external_doc_id: portal_doc_1024
+              title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+              index_status: INDEXED
+              created_at: '2026-12-14T14:00:00+00:00'
+              is_partial_content: false
+              source_url: https://portal.example.edu/courses/INT3306/files/1024
+              source_revision: rev-2
       '422':
         $ref: ../common/responses.yaml#/UnprocessableEntityError
       '503':
@@ -77,6 +108,16 @@
               type: array
               items:
                 $ref: ../schemas/documents.yaml#/DocumentMetadata
+            example:
+            - id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+              course_id: INT3306
+              external_doc_id: portal_doc_1024
+              title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+              index_status: INDEXED
+              created_at: '2026-12-14T14:00:00+00:00'
+              is_partial_content: false
+              source_url: https://portal.example.edu/courses/INT3306/files/1024
+              source_revision: rev-1
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '403':
@@ -147,6 +188,15 @@
               type: array
               items:
                 $ref: ../schemas/documents.yaml#/SearchResultItem
+            example:
+            - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+              document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+              document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+              course_id: INT3306
+              snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless...
+              location_label: Slide 3
+              relevance_score: 0.91
+              source_url: https://portal.example.edu/courses/INT3306/files/1024
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -173,6 +223,11 @@
         application/json:
           schema:
             $ref: ../schemas/documents.yaml#/SummarizeRequest
+          example:
+            document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+            course_id: INT3306
+            topic: Nguyên tắc thiết kế Stateless
+            detail_level: SHORT
     responses:
       '200':
         description: Bản tóm tắt bám sát nội dung tài liệu nguồn
@@ -180,6 +235,17 @@
           application/json:
             schema:
               $ref: ../schemas/documents.yaml#/SummarizeResponse
+            example:
+              summary: Nguyên tắc Stateless yêu cầu mỗi request từ client lên server phải chứa đầy đủ thông tin cần thiết để xử lý, không phụ thuộc trạng thái phiên trên server.
+              session_id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+              is_partial_content: false
+              coverage_note: Đã tóm tắt trên toàn bộ 1/1 tài liệu được chọn.
+              citations:
+              - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                location_label: Slide 3
+                quoted_snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless...
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -227,6 +293,15 @@
           application/json:
             schema:
               $ref: ../schemas/documents.yaml#/DocumentChunkDetail
+            example:
+              chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+              document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+              document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+              course_id: INT3306
+              chunk_index: 0
+              content: RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.
+              location_label: Slide 3
+              source_url: https://portal.example.edu/courses/INT3306/files/1024
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '403':

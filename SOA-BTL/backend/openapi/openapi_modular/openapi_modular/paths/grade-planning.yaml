@@ -32,6 +32,16 @@
               type: array
               items:
                 $ref: ../schemas/grade-planning.yaml#/GradeGoalResponse
+            example:
+            - id: f30d8a4c-9696-55f8-9b41-e830491164f0
+              course_id: INT3306
+              scope_type: QUIZ_AVERAGE
+              quiz_group_id: quizzes-semester-1
+              target_score: 8.0
+              max_scale: 10.0
+              grading_rule: WEIGHTED_AVERAGE
+              data_source: MANUAL
+              updated_at: '2026-12-14T14:10:00+00:00'
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '403':
@@ -52,6 +62,14 @@
         application/json:
           schema:
             $ref: ../schemas/grade-planning.yaml#/CreateGradeGoalRequest
+          example:
+            course_id: INT3306
+            scope_type: QUIZ_AVERAGE
+            quiz_group_id: quizzes-semester-1
+            target_score: 8.0
+            max_scale: 10.0
+            grading_rule: WEIGHTED_AVERAGE
+            data_source: MANUAL
     responses:
       '201':
         description: Lưu mục tiêu điểm số thành công
@@ -59,6 +77,16 @@
           application/json:
             schema:
               $ref: ../schemas/grade-planning.yaml#/GradeGoalResponse
+            example:
+              id: f30d8a4c-9696-55f8-9b41-e830491164f0
+              course_id: INT3306
+              scope_type: QUIZ_AVERAGE
+              quiz_group_id: quizzes-semester-1
+              target_score: 8.0
+              max_scale: 10.0
+              grading_rule: WEIGHTED_AVERAGE
+              data_source: MANUAL
+              updated_at: '2026-12-14T14:10:00+00:00'
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -97,6 +125,8 @@
         application/json:
           schema:
             $ref: ../schemas/grade-planning.yaml#/UpdateGradeGoalRequest
+          example:
+            target_score: 8.5
     responses:
       '200':
         description: Cập nhật mục tiêu điểm thành công
@@ -104,6 +134,16 @@
           application/json:
             schema:
               $ref: ../schemas/grade-planning.yaml#/GradeGoalResponse
+            example:
+              id: f30d8a4c-9696-55f8-9b41-e830491164f0
+              course_id: INT3306
+              scope_type: QUIZ_AVERAGE
+              quiz_group_id: quizzes-semester-1
+              target_score: 8.5
+              max_scale: 10.0
+              grading_rule: WEIGHTED_AVERAGE
+              data_source: MANUAL
+              updated_at: '2026-12-14T14:12:00+00:00'
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '404':
@@ -151,6 +191,38 @@
         application/json:
           schema:
             $ref: ../schemas/grade-planning.yaml#/CalculateGradeRequest
+          example:
+            components:
+            - name: Quiz 1
+              weight_percent: 20
+              max_score: 10
+              earned_score: 7.0
+              is_completed: true
+              data_source: MANUAL
+            - name: Quiz 2
+              weight_percent: 20
+              max_score: 10
+              earned_score: 8.0
+              is_completed: true
+              data_source: MANUAL
+            - name: Quiz 3
+              weight_percent: 20
+              max_score: 10
+              earned_score: 9.0
+              is_completed: true
+              data_source: MANUAL
+            - name: Quiz 4
+              weight_percent: 20
+              max_score: 10
+              earned_score: null
+              is_completed: false
+              data_source: MANUAL
+            - name: Quiz 5
+              weight_percent: 20
+              max_score: 10
+              earned_score: null
+              is_completed: false
+              data_source: MANUAL
     responses:
       '200':
         description: Kết quả dự tính điểm số và đánh giá tính khả thi
@@ -158,6 +230,13 @@
           application/json:
             schema:
               $ref: ../schemas/grade-planning.yaml#/GradeCalculationResponse
+            example:
+              goal_id: f30d8a4c-9696-55f8-9b41-e830491164f0
+              target_score: 8.0
+              is_feasible: true
+              required_avg_remaining_score: 8.0
+              max_possible_final_score: 8.8
+              explanation: Bạn cần đạt trung bình 8/10 ở 2 bài còn lại để hoàn thành mục tiêu 8 (điểm tối đa có thể đạt 8.8).
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
