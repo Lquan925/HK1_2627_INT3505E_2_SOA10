@@ -25,9 +25,9 @@ def parse_comment_suggestion(body: dict) -> CommentSuggestionInput:
     raw_numbers = body.get("question_numbers")
     question_numbers: list[int] | None = None
     if raw_numbers is not None:
-        if not isinstance(raw_numbers, list) or not raw_numbers:
+        if not isinstance(raw_numbers, list) or not 1 <= len(raw_numbers) <= 200:
             raise bad_request(
-                "Trường 'question_numbers' phải là mảng số nguyên >= 1 không rỗng.",
+                "Trường 'question_numbers' phải là mảng từ 1 đến 200 số nguyên >= 1.",
                 {"invalid_fields": ["question_numbers"]},
             )
         cleaned_numbers: list[int] = []
@@ -44,8 +44,8 @@ def parse_comment_suggestion(body: dict) -> CommentSuggestionInput:
     raw_note = body.get("student_note")
     student_note: str | None = None
     if raw_note is not None:
-        if not isinstance(raw_note, str):
-            raise bad_request("Trường 'student_note' phải là chuỗi hoặc null.", {"invalid_fields": ["student_note"]})
+        if not isinstance(raw_note, str) or "\x00" in raw_note:
+            raise bad_request("Trường 'student_note' phải là chuỗi hợp lệ hoặc null.", {"invalid_fields": ["student_note"]})
         cleaned_note = raw_note.strip()
         if len(cleaned_note) > 2000:
             raise bad_request("Trường 'student_note' tối đa 2000 ký tự.", {"invalid_fields": ["student_note"]})

@@ -25,7 +25,7 @@ def list_learning_analyses():
 @require_session
 def create_learning_analysis():
     """Phân tích kết quả học tập và đề xuất chủ đề ưu tiên ôn tập (UC10)."""
-    payload = schemas.parse_create_analysis(json_object())
+    payload = schemas.parse_create_analysis(json_object(max_bytes=512 * 1024))
     analysis, rows = service.create_analysis(current_owner_id(), payload)
     return jsonify(schemas.serialize_analysis(analysis, rows)), 201
 
