@@ -1,0 +1,627 @@
+[
+  {
+    "scenario": "1_AUTHENTICATION",
+    "step": "Truy cập không gửi token bị chặn 401 kèm WWW-Authenticate",
+    "method": "GET",
+    "path": "/api/v1/consents",
+    "request_headers": {},
+    "status": 401,
+    "response_headers": {
+      "WWW-Authenticate": "Bearer, X-Session-Token",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "9371046b69844b57b7e2dbcc8b1aecd3",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "119"
+    },
+    "response": {
+      "details": null,
+      "error_code": "UNAUTHORIZED",
+      "message": "Thiếu, sai, hết hạn hoặc bị thu hồi token phiên (Bearer hoặc X-Session-Token)."
+    },
+    "verified": "error_code=UNAUTHORIZED, WWW-Authenticate=Bearer, X-Session-Token"
+  },
+  {
+    "scenario": "1_AUTHENTICATION",
+    "step": "Khởi tạo Phiên A ẩn danh (nhận opaque token + Bearer JWT nếu bật)",
+    "method": "POST",
+    "path": "/api/v1/client-sessions",
+    "request_headers": {},
+    "status": 201,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "1b3299bfceaf4455a7d6c5c4987f1e9d",
+      "X-RateLimit-Limit": "20",
+      "X-RateLimit-Remaining": "19"
+    },
+    "response": {
+      "access_token": "[REDACTED]",
+      "client_session_id": "6c57211d-2461-4d56-b20b-914e335e2bc9",
+      "expires_at": "2027-01-13T07:31:26.500395+00:00",
+      "session_token": "[REDACTED]",
+      "token_type": "Bearer"
+    },
+    "verified": "client_session_id=6c57211d-2461-4d56-b20b-914e335e2bc9, bearer_issued=True"
+  },
+  {
+    "scenario": "1_AUTHENTICATION",
+    "step": "Giả mạo chữ ký Bearer JWT bị từ chối 401",
+    "method": "GET",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 401,
+    "response_headers": {
+      "WWW-Authenticate": "Bearer, X-Session-Token",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "6d0d99eea2184ebebcf99bc379188b71",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "118"
+    },
+    "response": {
+      "details": null,
+      "error_code": "UNAUTHORIZED",
+      "message": "Thiếu, sai, hết hạn hoặc bị thu hồi token phiên (Bearer hoặc X-Session-Token)."
+    },
+    "verified": "error_code=UNAUTHORIZED"
+  },
+  {
+    "scenario": "1_AUTHENTICATION",
+    "step": "Gửi đồng thời Bearer và X-Session-Token khác nhau bị từ chối 400",
+    "method": "GET",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]",
+      "X-Session-Token": "[REDACTED]"
+    },
+    "status": 400,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "e7fa868c0cea4735bf942315df979213",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "117"
+    },
+    "response": {
+      "details": {
+        "error": "AMBIGUOUS_SESSION_TOKEN"
+      },
+      "error_code": "BAD_REQUEST",
+      "message": "Chỉ gửi một trong Authorization: Bearer hoặc X-Session-Token, không gửi hai giá trị khác nhau."
+    },
+    "verified": "details={'error': 'AMBIGUOUS_SESSION_TOKEN'}"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Phiên A tạo mục tiêu điểm nguồn PORTAL khi chưa cấp consent -> 403",
+    "method": "POST",
+    "path": "/api/v1/grade-goals",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 403,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "fe5df5bfb3c54e2281371d0e8dbf44c6",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "119"
+    },
+    "response": {
+      "details": {
+        "course_id": "INT3306",
+        "data_category": "GRADE_BOOK",
+        "purpose": "GRADE_PLANNING"
+      },
+      "error_code": "FORBIDDEN",
+      "message": "Chưa có consent phù hợp cho mục đích và phạm vi yêu cầu."
+    },
+    "verified": "error_code=FORBIDDEN"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Phiên A cấp consent (GRADE_BOOK, GRADE_PLANNING) cho môn INT3306",
+    "method": "PUT",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "76734e87945f485bbc0f0e629da01ffa",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "118"
+    },
+    "response": {
+      "data_category": "GRADE_BOOK",
+      "id": "9b793498-64ab-49fe-b9b1-30c4bdbb368a",
+      "is_granted": true,
+      "purpose": "GRADE_PLANNING",
+      "scope": {
+        "course_ids": [
+          "INT3306"
+        ],
+        "type": "SELECTED_COURSES"
+      },
+      "updated_at": "2026-12-14T07:31:26.604225+00:00"
+    },
+    "verified": "is_granted=True"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Phiên A tạo mục tiêu điểm nguồn PORTAL sau khi có consent -> 201",
+    "method": "POST",
+    "path": "/api/v1/grade-goals",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 201,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "50272cc19eb94c92886f568bf804d7a3",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "117"
+    },
+    "response": {
+      "course_id": "INT3306",
+      "data_source": "PORTAL",
+      "grading_rule": "WEIGHTED_AVERAGE",
+      "id": "36a8c3ba-514b-41e6-a1e1-132edd223a09",
+      "max_scale": 10.0,
+      "quiz_group_id": null,
+      "scope_type": "COURSE_FINAL",
+      "target_score": 8.5,
+      "updated_at": "2026-12-14T07:31:26.621409+00:00"
+    },
+    "verified": "goal_id=36a8c3ba-514b-41e6-a1e1-132edd223a09"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Khởi tạo Phiên B độc lập để kiểm thử truy cập chéo phiên (IDOR)",
+    "method": "POST",
+    "path": "/api/v1/client-sessions",
+    "request_headers": {},
+    "status": 201,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "1403c66842594aa4899c4a3bdfdcac8b",
+      "X-RateLimit-Limit": "20",
+      "X-RateLimit-Remaining": "18"
+    },
+    "response": {
+      "access_token": "[REDACTED]",
+      "client_session_id": "ed5ff24f-7365-4f0d-8bcd-ad8dd68cea04",
+      "expires_at": "2027-01-13T07:31:26.636053+00:00",
+      "session_token": "[REDACTED]",
+      "token_type": "Bearer"
+    },
+    "verified": "client_session_id=ed5ff24f-7365-4f0d-8bcd-ad8dd68cea04"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Phiên B tự cấp consent INT3306 cho riêng mình",
+    "method": "PUT",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "202f83c9a96d473f9e320cb40fedb8b5",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "119"
+    },
+    "response": {
+      "data_category": "GRADE_BOOK",
+      "id": "b865c9b6-8abe-49d4-a26a-d071cbde1030",
+      "is_granted": true,
+      "purpose": "GRADE_PLANNING",
+      "scope": {
+        "course_ids": [
+          "INT3306"
+        ],
+        "type": "SELECTED_COURSES"
+      },
+      "updated_at": "2026-12-14T07:31:26.646473+00:00"
+    },
+    "verified": "is_granted=True"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Phiên B cố sửa mục tiêu điểm của Phiên A -> bị chặn 404 (không lộ sự tồn tại)",
+    "method": "PATCH",
+    "path": "/api/v1/grade-goals/36a8c3ba-514b-41e6-a1e1-132edd223a09",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 404,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "3d2601f44f8f4eecbdcbb220b3469fd9",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "118"
+    },
+    "response": {
+      "details": null,
+      "error_code": "NOT_FOUND",
+      "message": "Không tìm thấy mục tiêu điểm số."
+    },
+    "verified": "error_code=NOT_FOUND"
+  },
+  {
+    "scenario": "2_AUTHORIZATION_ISOLATION",
+    "step": "Phiên B cố gọi tính điểm trên goal_id của Phiên A -> bị chặn 404",
+    "method": "POST",
+    "path": "/api/v1/grade-goals/36a8c3ba-514b-41e6-a1e1-132edd223a09/calculate",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 404,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "5e4a9fd1d5da435985415c235bb4d4ac",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "117"
+    },
+    "response": {
+      "details": null,
+      "error_code": "NOT_FOUND",
+      "message": "Không tìm thấy mục tiêu điểm số."
+    },
+    "verified": "error_code=NOT_FOUND"
+  },
+  {
+    "scenario": "3_CONSENT_REVOCATION",
+    "step": "Phiên A tính điểm thành công khi consent đang có hiệu lực -> 200",
+    "method": "POST",
+    "path": "/api/v1/grade-goals/36a8c3ba-514b-41e6-a1e1-132edd223a09/calculate",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "5d88a59887fb4bc7ad165be094841158",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "116"
+    },
+    "response": {
+      "explanation": "Bạn cần đạt trung bình 8.83/10 ở 1 bài còn lại để hoàn thành mục tiêu 8.50 (điểm tối đa có thể đạt: 9.20).",
+      "goal_id": "36a8c3ba-514b-41e6-a1e1-132edd223a09",
+      "is_feasible": true,
+      "max_possible_final_score": 9.2,
+      "required_avg_remaining_score": 8.833333333333334,
+      "target_score": 8.5
+    },
+    "verified": "required_avg=8.833333333333334"
+  },
+  {
+    "scenario": "3_CONSENT_REVOCATION",
+    "step": "Phiên A thu hồi consent (is_granted=false) -> 200",
+    "method": "PUT",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "cf9ed3df3f2948b4a9435b13d9465218",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "115"
+    },
+    "response": {
+      "data_category": "GRADE_BOOK",
+      "id": "9b793498-64ab-49fe-b9b1-30c4bdbb368a",
+      "is_granted": false,
+      "purpose": "GRADE_PLANNING",
+      "scope": {
+        "course_ids": [
+          "INT3306"
+        ],
+        "type": "SELECTED_COURSES"
+      },
+      "updated_at": "2026-12-14T07:31:26.680611+00:00"
+    },
+    "verified": "is_granted=False"
+  },
+  {
+    "scenario": "3_CONSENT_REVOCATION",
+    "step": "Danh sách mục tiêu điểm lập tức ẩn bản ghi nguồn PORTAL",
+    "method": "GET",
+    "path": "/api/v1/grade-goals",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "ef2e6b6fd3a64f05b99f8eab2756e8a4",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "114"
+    },
+    "response": [],
+    "verified": "visible_portal_goals=0"
+  },
+  {
+    "scenario": "3_CONSENT_REVOCATION",
+    "step": "Gọi lại tính điểm trên mục tiêu PORTAL lập tức bị chặn 403 FORBIDDEN",
+    "method": "POST",
+    "path": "/api/v1/grade-goals/36a8c3ba-514b-41e6-a1e1-132edd223a09/calculate",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 403,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "7572ada6ecf044b6bde19bf761bd913e",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "113"
+    },
+    "response": {
+      "details": {
+        "course_id": "INT3306",
+        "data_category": "GRADE_BOOK",
+        "purpose": "GRADE_PLANNING"
+      },
+      "error_code": "FORBIDDEN",
+      "message": "Chưa có consent phù hợp cho mục đích và phạm vi yêu cầu."
+    },
+    "verified": "error_code=FORBIDDEN"
+  },
+  {
+    "scenario": "4_JWT_SESSION_REVOCATION",
+    "step": "Làm mới Bearer JWT ngắn hạn qua X-Session-Token -> 200",
+    "method": "POST",
+    "path": "/api/v1/client-sessions/current/token",
+    "request_headers": {
+      "X-Session-Token": "[REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "d906a7581a1241ecbe7629d17599cb1b",
+      "X-RateLimit-Limit": "30",
+      "X-RateLimit-Remaining": "29"
+    },
+    "response": {
+      "access_token": "[REDACTED]",
+      "client_session_id": "6c57211d-2461-4d56-b20b-914e335e2bc9",
+      "expires_at": "2026-12-14T07:46:26+00:00",
+      "token_type": "Bearer"
+    },
+    "verified": "token_type=Bearer"
+  },
+  {
+    "scenario": "4_JWT_SESSION_REVOCATION",
+    "step": "Thu hồi Phiên A (DELETE /api/v1/client-sessions/current) -> 204",
+    "method": "DELETE",
+    "path": "/api/v1/client-sessions/current",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 204,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "88d8d1a1333447c8afe3aa2560606153",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "112"
+    },
+    "response": null,
+    "verified": "OK"
+  },
+  {
+    "scenario": "4_JWT_SESSION_REVOCATION",
+    "step": "Bearer JWT vừa cấp (còn hạn 15 phút) lập tức bị chặn 401 sau khi thu hồi phiên",
+    "method": "GET",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 401,
+    "response_headers": {
+      "WWW-Authenticate": "Bearer, X-Session-Token",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "2e3565569b3343f3a031023ff481c6d2",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "111"
+    },
+    "response": {
+      "details": null,
+      "error_code": "UNAUTHORIZED",
+      "message": "Thiếu, sai, hết hạn hoặc bị thu hồi token phiên (Bearer hoặc X-Session-Token)."
+    },
+    "verified": "error_code=UNAUTHORIZED"
+  },
+  {
+    "scenario": "4_JWT_SESSION_REVOCATION",
+    "step": "Opaque X-Session-Token của Phiên A cũng bị chặn 401 khi xin refresh lại JWT",
+    "method": "POST",
+    "path": "/api/v1/client-sessions/current/token",
+    "request_headers": {
+      "X-Session-Token": "[REDACTED]"
+    },
+    "status": 401,
+    "response_headers": {
+      "WWW-Authenticate": "Bearer, X-Session-Token",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "87320589da6340e1b385012b5c82711c",
+      "X-RateLimit-Limit": "30",
+      "X-RateLimit-Remaining": "28"
+    },
+    "response": {
+      "details": null,
+      "error_code": "UNAUTHORIZED",
+      "message": "Thiếu, sai, hết hạn hoặc bị thu hồi token phiên (Bearer hoặc X-Session-Token)."
+    },
+    "verified": "error_code=UNAUTHORIZED"
+  },
+  {
+    "scenario": "5_VALIDATION_HEADERS",
+    "step": "Kiểm tra đầy đủ HTTP Security Headers & Cache-Control: no-store trên Phiên B",
+    "method": "GET",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 200,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "b2d7c77ac89d4ca899e3f14ff5d544e7",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "116"
+    },
+    "response": [
+      {
+        "data_category": "GRADE_BOOK",
+        "id": "b865c9b6-8abe-49d4-a26a-d071cbde1030",
+        "is_granted": true,
+        "purpose": "GRADE_PLANNING",
+        "scope": {
+          "course_ids": [
+            "INT3306"
+          ],
+          "type": "SELECTED_COURSES"
+        },
+        "updated_at": "2026-12-14T07:31:26.646473+00:00"
+      }
+    ],
+    "verified": "nosniff + DENY + no-store + X-Request-ID đầy đủ"
+  },
+  {
+    "scenario": "5_VALIDATION_HEADERS",
+    "step": "Chặn ký tự NUL (\\x00) trong dữ liệu đầu vào trước khi chạm PostgreSQL -> 400",
+    "method": "POST",
+    "path": "/api/v1/grade-goals",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 400,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "347f1f34ef5743ae900740ae2e0d2fa5",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "115"
+    },
+    "response": {
+      "details": {
+        "invalid_fields": [
+          "course_id"
+        ]
+      },
+      "error_code": "BAD_REQUEST",
+      "message": "Trường 'course_id' chứa ký tự điều khiển NUL không hợp lệ."
+    },
+    "verified": "error_code=BAD_REQUEST"
+  },
+  {
+    "scenario": "5_VALIDATION_HEADERS",
+    "step": "Chặn JSON payload quá lớn (81735 bytes > 64 KiB) -> 413 REQUEST_TOO_LARGE",
+    "method": "PUT",
+    "path": "/api/v1/consents",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 413,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "f2df91a55d844a63befdf29be288feb9",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "114"
+    },
+    "response": {
+      "details": null,
+      "error_code": "REQUEST_TOO_LARGE",
+      "message": "The data value transmitted exceeds the capacity limit."
+    },
+    "verified": "error_code=REQUEST_TOO_LARGE"
+  },
+  {
+    "scenario": "5_VALIDATION_HEADERS",
+    "step": "Thu hồi Phiên B để dọn dữ liệu phiên demo",
+    "method": "DELETE",
+    "path": "/api/v1/client-sessions/current",
+    "request_headers": {
+      "Authorization": "Bearer [REDACTED]"
+    },
+    "status": 204,
+    "response_headers": {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "X-Request-ID": "35d1fe6ed5d74fa8a0922181f7213bb3",
+      "X-RateLimit-Limit": "120",
+      "X-RateLimit-Remaining": "113"
+    },
+    "response": null,
+    "verified": "OK"
+  },
+  {
+    "scenario": "6_RATE_LIMITING",
+    "step": "Kích hoạt giới hạn tạo phiên sau 19 request liên tiếp",
+    "method": "POST",
+    "path": "/api/v1/client-sessions",
+    "request_headers": {},
+    "status": 429,
+    "response_headers": {
+      "Retry-After": "60",
+      "X-RateLimit-Limit": "20",
+      "X-RateLimit-Remaining": "0"
+    },
+    "response": {
+      "details": {
+        "bucket": "session_create",
+        "limit": 20,
+        "retry_after_seconds": 60,
+        "window_seconds": 60
+      },
+      "error_code": "RATE_LIMITED",
+      "message": "Vượt giới hạn tần suất gửi yêu cầu. Vui lòng thử lại sau."
+    },
+    "verified": "error_code=RATE_LIMITED, Retry-After=60s"
+  }
+]

@@ -4,6 +4,7 @@
 
 - **Bắt đầu nhanh & Developer Experience:** [Quickstart & DX Guide](docs/quickstart.md)
 - **Quản lý vòng đời API (`v1 → v2`, deprecation, vận hành):** [API Lifecycle Plan](docs/lifecycle-plan.md)
+- **Rà soát bảo mật & Kịch bản Demo Security:** [Security Review Report](docs/security-review.md) · [scripts/demo_security.py](scripts/demo_security.py)
 - **Báo cáo cuối kỳ & đóng góp nhóm:** [Báo cáo cuối kỳ](docs/final-report.md)
 - **Đặc tả API:** [OpenAPI modular](backend/openapi/openapi_modular/openapi_modular/openapi.yaml) · [OpenAPI gộp](backend/openapi/openapi.bundled.yaml) · Swagger UI tại `/docs/`
 
