@@ -22,6 +22,27 @@ def get_database_url() -> str | URL:
     return "postgresql+psycopg://localhost/ai_student_assistant"
 
 
+def _int_env(name: str, default: int, *, minimum: int = 0) -> int:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return max(int(raw), minimum)
+    except ValueError:
+        return default
+
+
+def _optional_bool_env(name: str) -> bool | None:
+    raw = (os.getenv(name) or "").strip().lower()
+    if not raw:
+        return None
+    if raw in ("true", "1", "yes", "on"):
+        return True
+    if raw in ("false", "0", "no", "off"):
+        return False
+    return None
+
+
 def get_config() -> dict:
     """Keep provider secrets on the backend and out of source control."""
     llm_provider = os.getenv("LLM_PROVIDER", "")
@@ -47,8 +68,15 @@ def get_config() -> dict:
         "EMBEDDING_API_KEY": os.getenv("EMBEDDING_API_KEY") or (gemini_key if embedding_provider == "gemini" else ""),
         "EMBEDDING_MODEL": os.getenv("EMBEDDING_MODEL", ""),
         "EMBEDDING_DIMENSIONS": int(os.getenv("EMBEDDING_DIMENSIONS") or "1536"),
-        "AI_REQUEST_TIMEOUT_SECONDS": int(
-            os.getenv("AI_REQUEST_TIMEOUT_SECONDS") or "30"
-        ),
+        "AI_REQUEST_TIMEOUT_SECONDS": int(os.getenv("AI_REQUEST_TIMEOUT_SECONDS") or "30"),
         "AI_MAX_RETRIES": int(os.getenv("AI_MAX_RETRIES") or "2"),
+        # Rate limiting & audit logging: None nghĩa là bật ở runtime thật, tắt mặc định khi TESTING=True.
+        "RATE_LIMIT_ENABLED": _optional_bool_env("RATE_LIMIT_ENABLED"),
+        "RATE_LIMIT_TRUST_PROXY": os.getenv("RATE_LIMIT_TRUST_PROXY", "").lower() in ("true", "1", "yes"),
+        "RATE_LIMIT_WINDOW_SECONDS": _int_env("RATE_LIMIT_WINDOW_SECONDS", 60, minimum=1),
+        "RATE_LIMIT_SESSION_CREATE_PER_MINUTE": _int_env("RATE_LIMIT_SESSION_CREATE_PER_MINUTE", 20, minimum=0),
+        "RATE_LIMIT_TOKEN_REFRESH_PER_MINUTE": _int_env("RATE_LIMIT_TOKEN_REFRESH_PER_MINUTE", 30, minimum=0),
+        "RATE_LIMIT_AI_PER_MINUTE": _int_env("RATE_LIMIT_AI_PER_MINUTE", 30, minimum=0),
+        "RATE_LIMIT_DEFAULT_PER_MINUTE": _int_env("RATE_LIMIT_DEFAULT_PER_MINUTE", 120, minimum=0),
+        "AUDIT_LOG_ENABLED": _optional_bool_env("AUDIT_LOG_ENABLED"),
     }
