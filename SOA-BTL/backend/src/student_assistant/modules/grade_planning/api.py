@@ -22,7 +22,7 @@ def list_grade_goals():
 @require_session
 def create_grade_goal():
     """Thiết lập mục tiêu điểm số cho môn học hoặc nhóm bài quiz (UC08)."""
-    payload = schemas.parse_create_grade_goal(json_object())
+    payload = schemas.parse_create_grade_goal(json_object(max_bytes=32 * 1024))
     goal = service.create_goal(current_owner_id(), payload)
     return jsonify(schemas.serialize_grade_goal(goal)), 201
 
@@ -32,7 +32,7 @@ def create_grade_goal():
 def update_grade_goal(goal_id: str):
     """Cập nhật mức điểm mục tiêu đã thiết lập (UC08 - Luồng A1)."""
     parsed_id = schemas.parse_uuid(goal_id)
-    target_score = schemas.parse_update_grade_goal(json_object())
+    target_score = schemas.parse_update_grade_goal(json_object(max_bytes=16 * 1024))
     goal = service.update_goal(current_owner_id(), parsed_id, target_score)
     return jsonify(schemas.serialize_grade_goal(goal)), 200
 
@@ -42,6 +42,6 @@ def update_grade_goal(goal_id: str):
 def calculate_grade(goal_id: str):
     """Dự tính mức điểm cần đạt ở các bài quiz còn lại (UC09 - Stateless)."""
     parsed_id = schemas.parse_uuid(goal_id)
-    components = schemas.parse_calculate_grade(json_object())
+    components = schemas.parse_calculate_grade(json_object(max_bytes=128 * 1024))
     result = service.calculate_grade(current_owner_id(), parsed_id, components)
     return jsonify(result), 200

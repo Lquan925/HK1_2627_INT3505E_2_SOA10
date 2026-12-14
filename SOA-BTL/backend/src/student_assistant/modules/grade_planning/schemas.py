@@ -42,9 +42,12 @@ def _parse_number(value, field: str) -> Decimal:
     if isinstance(value, float) and not math.isfinite(value):
         raise bad_request(f"Trường '{field}' phải là số hữu hạn.", {"invalid_fields": [field]})
     try:
-        return Decimal(str(value))
-    except InvalidOperation as exc:
+        parsed = Decimal(str(value))
+    except (InvalidOperation, ValueError, OverflowError) as exc:
         raise bad_request(f"Trường '{field}' không hợp lệ.", {"invalid_fields": [field]}) from exc
+    if not parsed.is_finite():
+        raise bad_request(f"Trường '{field}' phải là số hữu hạn.", {"invalid_fields": [field]})
+    return parsed
 
 
 def parse_uuid(raw_id: str, field: str = "goal_id") -> UUID:
@@ -60,9 +63,11 @@ def parse_list_query(args) -> tuple[str | None, int, int]:
     course_id_raw = args.get("course_id")
     course_id: str | None = None
     if course_id_raw is not None:
+        if "\x00" in course_id_raw:
+            raise bad_request("Tham số 'course_id' chứa ký tự không hợp lệ.", {"invalid_fields": ["course_id"]})
         course_id = course_id_raw.strip()
-        if not course_id:
-            raise bad_request("Tham số 'course_id' không được để trống.", {"invalid_fields": ["course_id"]})
+        if not course_id or len(course_id) > 255:
+            raise bad_request("Tham số 'course_id' phải dài từ 1 đến 255 ký tự.", {"invalid_fields": ["course_id"]})
 
     limit = _parse_int_arg(args.get("limit"), "limit", default=50, minimum=1, maximum=100)
     offset = _parse_int_arg(args.get("offset"), "offset", default=0, minimum=0, maximum=2_147_483_647)
@@ -86,19 +91,21 @@ def _parse_int_arg(raw: str | None, field: str, default: int, minimum: int, maxi
 
 def parse_create_grade_goal(body: dict) -> CreateGradeGoalInput:
     """Kiểm tra cú pháp (400) và quy tắc nghiệp vụ cơ bản (422) cho CreateGradeGoalRequest."""
-    course_id = require_string(body, "course_id", min_length=1).strip()
+    course_id = require_string(body, "course_id", min_length=1, max_length=255).strip()
     if not course_id:
         raise bad_request("Trường 'course_id' không được chỉ chứa khoảng trắng.", {"invalid_fields": ["course_id"]})
 
     scope_type = require_enum(body, "scope_type", SCOPE_TYPES)
     target_score = _parse_number(required(body, "target_score"), "target_score")
     max_scale = _parse_number(required(body, "max_scale"), "max_scale")
-    grading_rule = require_string(body, "grading_rule", min_length=1)
+    grading_rule = require_string(body, "grading_rule", min_length=1, max_length=100)
     data_source = require_enum(body, "data_source", DATA_SOURCES)
 
     quiz_group_raw = body.get("quiz_group_id")
     if quiz_group_raw is not None and not isinstance(quiz_group_raw, str):
         raise bad_request("Trường 'quiz_group_id' phải là chuỗi hoặc null.", {"invalid_fields": ["quiz_group_id"]})
+    if isinstance(quiz_group_raw, str) and ("\x00" in quiz_group_raw or len(quiz_group_raw.strip()) > 255):
+        raise bad_request("Trường 'quiz_group_id' không hợp lệ hoặc vượt quá 255 ký tự.", {"invalid_fields": ["quiz_group_id"]})
     quiz_group_id = quiz_group_raw.strip() if isinstance(quiz_group_raw, str) else None
 
     if grading_rule != SUPPORTED_GRADING_RULE:
@@ -155,9 +162,9 @@ def parse_update_grade_goal(body: dict) -> Decimal:
 def parse_calculate_grade(body: dict) -> list[GradeComponentInput]:
     """Kiểm tra cú pháp mảng components (400); lỗi nghiệp vụ để service xử lý (422)."""
     components_raw = required(body, "components")
-    if not isinstance(components_raw, list) or len(components_raw) < 1:
+    if not isinstance(components_raw, list) or not 1 <= len(components_raw) <= 200:
         raise bad_request(
-            "Trường 'components' phải là mảng có ít nhất 1 thành phần.",
+            "Trường 'components' phải là mảng từ 1 đến 200 thành phần.",
             {"invalid_fields": ["components"]},
         )
 
@@ -168,7 +175,7 @@ def parse_calculate_grade(body: dict) -> list[GradeComponentInput]:
                 f"Phần tử components[{idx}] phải là JSON object.",
                 {"invalid_fields": [f"components[{idx}]"]},
             )
-        name = require_string(item, "name", min_length=1).strip()
+        name = require_string(item, "name", min_length=1, max_length=255).strip()
         if not name:
             raise bad_request(
                 f"Trường 'components[{idx}].name' không được rỗng.",

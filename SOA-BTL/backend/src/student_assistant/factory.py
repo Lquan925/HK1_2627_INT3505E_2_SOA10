@@ -10,6 +10,9 @@ from .api.docs import register_api_docs
 from .config import get_config
 from .errors import register_error_handlers
 from .extensions import db, migrate
+from .logging import configure_logging
+from .shared.rate_limit import register_rate_limiter
+from .shared.security import register_security_headers
 
 
 def create_app(config: dict | None = None) -> Flask:
@@ -51,6 +54,9 @@ def create_app(config: dict | None = None) -> Flask:
         app.logger.warning("Local demo: manual single-owner Portal grants enabled; not school-verified.")
 
     migrate.init_app(app, db, directory="migrations")
+    configure_logging(app)
+    register_security_headers(app)
+    register_rate_limiter(app)
     register_error_handlers(app)
     register_blueprints(app)
     register_api_docs(app)

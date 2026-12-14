@@ -40,9 +40,12 @@ def _parse_number(value, field: str) -> Decimal:
     if isinstance(value, float) and not math.isfinite(value):
         raise bad_request(f"Trường '{field}' phải là số hữu hạn.", {"invalid_fields": [field]})
     try:
-        return Decimal(str(value))
-    except InvalidOperation as exc:
+        parsed = Decimal(str(value))
+    except (InvalidOperation, ValueError, OverflowError) as exc:
         raise bad_request(f"Trường '{field}' không hợp lệ.", {"invalid_fields": [field]}) from exc
+    if not parsed.is_finite():
+        raise bad_request(f"Trường '{field}' phải là số hữu hạn.", {"invalid_fields": [field]})
+    return parsed
 
 
 def _optional_text(body: dict, field: str, max_length: int = 500) -> str | None:
@@ -51,6 +54,8 @@ def _optional_text(body: dict, field: str, max_length: int = 500) -> str | None:
         return None
     if not isinstance(value, str):
         raise bad_request(f"Trường '{field}' phải là chuỗi hoặc null.", {"invalid_fields": [field]})
+    if "\x00" in value:
+        raise bad_request(f"Trường '{field}' chứa ký tự điều khiển không hợp lệ.", {"invalid_fields": [field]})
     cleaned = value.strip()
     if not cleaned:
         return None
@@ -70,9 +75,11 @@ def parse_list_query(args) -> tuple[str | None, int, int]:
     course_id_raw = args.get("course_id")
     course_id: str | None = None
     if course_id_raw is not None:
+        if "\x00" in course_id_raw:
+            raise bad_request("Tham số 'course_id' chứa ký tự không hợp lệ.", {"invalid_fields": ["course_id"]})
         course_id = course_id_raw.strip()
-        if not course_id:
-            raise bad_request("Tham số 'course_id' không được để trống.", {"invalid_fields": ["course_id"]})
+        if not course_id or len(course_id) > 255:
+            raise bad_request("Tham số 'course_id' phải dài từ 1 đến 255 ký tự.", {"invalid_fields": ["course_id"]})
     limit = _parse_int_arg(args.get("limit"), "limit", 50, 1, 100)
     offset = _parse_int_arg(args.get("offset"), "offset", 0, 0, 2_147_483_647)
     return course_id, limit, offset
@@ -94,7 +101,7 @@ def _parse_int_arg(raw: str | None, field: str, default: int, minimum: int, maxi
 
 
 def parse_create_analysis(body: dict) -> CreateLearningAnalysisInput:
-    course_id = require_string(body, "course_id", min_length=1).strip()
+    course_id = require_string(body, "course_id", min_length=1, max_length=255).strip()
     if not course_id:
         raise bad_request("Trường 'course_id' không được trống.", {"invalid_fields": ["course_id"]})
     focus_topic = _optional_text(body, "focus_topic", 500)
@@ -108,7 +115,7 @@ def parse_create_analysis(body: dict) -> CreateLearningAnalysisInput:
         for idx, item in enumerate(raw_ev):
             if not isinstance(item, dict):
                 raise bad_request(f"Phần tử evidence[{idx}] phải là object.", {"invalid_fields": [f"evidence[{idx}]"]})
-            ext_quiz_id = require_string(item, "external_quiz_id", min_length=1).strip()
+            ext_quiz_id = require_string(item, "external_quiz_id", min_length=1, max_length=255).strip()
             q_text = require_string(item, "question_text", min_length=1).strip()
             if not ext_quiz_id or not q_text:
                 raise bad_request(f"Phần tử evidence[{idx}] thiếu định danh câu hỏi.")
@@ -119,9 +126,9 @@ def parse_create_analysis(body: dict) -> CreateLearningAnalysisInput:
                     {"invalid_fields": [f"evidence[{idx}].question_number"]},
                 )
             student_answer = required(item, "student_answer")
-            if not isinstance(student_answer, str):
+            if not isinstance(student_answer, str) or "\x00" in student_answer or len(student_answer) > 16_000:
                 raise bad_request(
-                    f"Trường 'evidence[{idx}].student_answer' phải là chuỗi.",
+                    f"Trường 'evidence[{idx}].student_answer' phải là chuỗi hợp lệ tối đa 16000 ký tự.",
                     {"invalid_fields": [f"evidence[{idx}].student_answer"]},
                 )
             official_points = _parse_number(required(item, "official_points"), f"evidence[{idx}].official_points")

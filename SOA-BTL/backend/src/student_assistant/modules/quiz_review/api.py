@@ -23,7 +23,7 @@ def list_quiz_reviews():
 @require_session
 def create_quiz_review():
     """Yêu cầu AI đánh giá tham khảo bài Quiz đã chấm (UC06)."""
-    payload = schemas.parse_create_quiz_review(json_object())
+    payload = schemas.parse_create_quiz_review(json_object(max_bytes=512 * 1024))
     review, items = service.create_review(current_owner_id(), payload)
     return jsonify(schemas.serialize_quiz_review(review, items)), 201
 
@@ -42,6 +42,6 @@ def get_quiz_review(review_id: str):
 def create_comment_suggestion(review_id: str):
     """Tạo gợi ý nội dung Comment lịch sự để sinh viên tự gửi giảng viên (UC07 - Stateless)."""
     parsed_id = schemas.parse_uuid(review_id)
-    payload = comment_schemas.parse_comment_suggestion(json_object())
+    payload = comment_schemas.parse_comment_suggestion(json_object(max_bytes=64 * 1024))
     result = comment_service.suggest_comment(current_owner_id(), parsed_id, payload)
     return jsonify(result), 200

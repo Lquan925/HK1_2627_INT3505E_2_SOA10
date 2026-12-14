@@ -7,18 +7,30 @@ from werkzeug.exceptions import HTTPException
 class ApiError(Exception):
     """Lỗi nghiệp vụ trả về cho client theo schema ErrorResponse."""
 
-    def __init__(self, status_code: int, error_code: str, message: str, details=None):
+    def __init__(
+        self,
+        status_code: int,
+        error_code: str,
+        message: str,
+        details=None,
+        headers: dict[str, str] | None = None,
+    ):
         super().__init__(message)
         self.status_code = status_code
         self.error_code = error_code
         self.message = message
         self.details = details
+        self.headers = dict(headers) if headers else {}
 
     def to_response(self):
         response = jsonify(
             {"error_code": self.error_code, "message": self.message, "details": self.details}
         )
         response.status_code = self.status_code
+        if self.status_code == 401:
+            response.headers.setdefault("WWW-Authenticate", "Bearer, X-Session-Token")
+        for key, value in self.headers.items():
+            response.headers[key] = str(value)
         return response
 
 
@@ -55,6 +67,19 @@ def service_unavailable(
     return ApiError(503, "SERVICE_UNAVAILABLE", message, details)
 
 
+def rate_limited(
+    message: str = "Vượt giới hạn tần suất gửi yêu cầu. Vui lòng thử lại sau.",
+    *,
+    retry_after: int | None = None,
+    details=None,
+    headers: dict[str, str] | None = None,
+) -> ApiError:
+    merged_headers = dict(headers) if headers else {}
+    if retry_after is not None:
+        merged_headers["Retry-After"] = str(max(int(retry_after), 0))
+    return ApiError(429, "RATE_LIMITED", message, details, headers=merged_headers)
+
+
 HTTP_ERROR_CODES = {
     400: "BAD_REQUEST",
     401: "UNAUTHORIZED",
@@ -63,6 +88,7 @@ HTTP_ERROR_CODES = {
     405: "METHOD_NOT_ALLOWED",
     406: "NOT_ACCEPTABLE",
     409: "CONFLICT",
+    413: "REQUEST_TOO_LARGE",
     415: "UNSUPPORTED_MEDIA_TYPE",
     422: "UNPROCESSABLE_ENTITY",
     429: "RATE_LIMITED",

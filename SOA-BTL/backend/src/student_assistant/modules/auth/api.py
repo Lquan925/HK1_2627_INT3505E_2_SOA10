@@ -24,6 +24,7 @@ def create_client_session():
     opaque ``session_token`` giữ nguyên cho client cũ.
     """
     session, token = service.create_client_session()
+    g.owner_id = session.id
     return jsonify(schemas.serialize_session(session, token, issue_access_token(session))), 201
 
 
@@ -63,7 +64,7 @@ def list_consents():
 @require_session
 def update_consent():
     """Cấp, thay đổi phạm vi hoặc thu hồi consent cho một cặp category + purpose."""
-    payload = schemas.parse_update_consent(json_object())
+    payload = schemas.parse_update_consent(json_object(max_bytes=64 * 1024))
     consent, course_ids = service.update_consent(current_owner_id(), payload)
     return jsonify(schemas.serialize_consent(consent, course_ids)), 200
 
