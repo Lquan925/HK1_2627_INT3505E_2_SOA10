@@ -40,6 +40,12 @@
               type: array
               items:
                 $ref: ../schemas/chat.yaml#/ChatSession
+            example:
+            - id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+              course_id: INT3306
+              course_name: Kiến trúc hướng dịch vụ
+              mode: COURSE_CONTEXT
+              created_at: '2026-12-14T14:00:00+00:00'
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '503':
@@ -62,6 +68,10 @@
         application/json:
           schema:
             $ref: ../schemas/chat.yaml#/CreateChatSessionRequest
+          example:
+            mode: COURSE_CONTEXT
+            course_id: INT3306
+            course_name: Kiến trúc hướng dịch vụ
     responses:
       '201':
         description: Tạo phiên hội thoại thành công
@@ -69,6 +79,12 @@
           application/json:
             schema:
               $ref: ../schemas/chat.yaml#/ChatSession
+            example:
+              id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+              course_id: INT3306
+              course_name: Kiến trúc hướng dịch vụ
+              mode: COURSE_CONTEXT
+              created_at: '2026-12-14T14:00:00+00:00'
       '413':
         description: Body lớn hơn 16 KiB (REQUEST_TOO_LARGE).
         content:
@@ -122,6 +138,34 @@
               type: array
               items:
                 $ref: ../schemas/chat.yaml#/ChatMessageResponse
+            example:
+            - id: a1b2c3d4-0001-4000-8000-000000000001
+              role: USER
+              content: Sự khác biệt chính giữa REST và SOAP là gì?
+              has_external_knowledge: false
+              external_knowledge_note: null
+              answer_status: null
+              message_type: CHAT
+              is_partial_content: false
+              coverage_note: null
+              citations: []
+              created_at: '2026-12-14T14:01:00+00:00'
+            - id: a1b2c3d4-0002-4000-8000-000000000002
+              role: ASSISTANT
+              content: Theo tài liệu môn học, REST là phong cách kiến trúc hướng tài nguyên sử dụng HTTP chuẩn, còn SOAP là giao thức dựa trên XML.
+              has_external_knowledge: false
+              external_knowledge_note: null
+              answer_status: ANSWERED
+              message_type: CHAT
+              is_partial_content: false
+              coverage_note: null
+              citations:
+              - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                location_label: Slide 3
+                quoted_snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc...
+              created_at: '2026-12-14T14:01:02+00:00'
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '503':
@@ -157,6 +201,10 @@
         application/json:
           schema:
             $ref: ../schemas/chat.yaml#/SendMessageRequest
+          example:
+            content: Sự khác biệt chính giữa REST và SOAP là gì?
+            document_ids:
+            - eba1aa66-a675-46e5-995f-b1dabd0210fb
     responses:
       '200':
         description: Tin nhắn ASSISTANT từ LLM, kèm nguồn khi có
@@ -164,6 +212,23 @@
           application/json:
             schema:
               $ref: ../schemas/chat.yaml#/ChatMessageResponse
+            example:
+              id: a1b2c3d4-0002-4000-8000-000000000002
+              role: ASSISTANT
+              content: Theo tài liệu môn học, REST là phong cách kiến trúc hướng tài nguyên sử dụng HTTP chuẩn, còn SOAP là giao thức dựa trên XML.
+              has_external_knowledge: false
+              external_knowledge_note: null
+              answer_status: ANSWERED
+              message_type: CHAT
+              is_partial_content: false
+              coverage_note: null
+              citations:
+              - chunk_id: 1b14d254-24a2-47fc-bfa9-8358c269cd74
+                document_id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                document_title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                location_label: Slide 3
+                quoted_snippet: RESTful API tuân thủ 6 ràng buộc kiến trúc...
+              created_at: '2026-12-14T14:01:02+00:00'
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':

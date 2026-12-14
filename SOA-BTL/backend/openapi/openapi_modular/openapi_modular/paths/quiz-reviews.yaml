@@ -9,6 +9,23 @@
         application/json:
           schema:
             $ref: ../schemas/quiz-reviews.yaml#/CreateQuizReviewRequest
+          example:
+            course_id: INT3306
+            external_quiz_id: quiz_midterm_01
+            quiz_title: Bài kiểm tra giữa kỳ 1
+            quiz_status: GRADED
+            data_source: MANUAL
+            is_complete_attempt: true
+            portal_official_score: 7.5
+            portal_max_score: 10.0
+            items:
+            - question_number: 4
+              question_type: ESSAY
+              question_text: Trình bày vai trò của API Gateway trong kiến trúc Microservices.
+              student_answer: API Gateway là điểm vào duy nhất giúp định tuyến request và xác thực người dùng.
+              correct_answer_or_rubric: 'Nêu được 3 ý: Single entry point/Routing (0.5đ), Authentication/Rate limiting (0.5đ).'
+              official_points: 0.5
+              max_points: 1.0
     responses:
       '201':
         description: Kết quả phân tích từng câu hỏi và đối chiếu với điểm chính thức
@@ -16,6 +33,31 @@
           application/json:
             schema:
               $ref: ../schemas/quiz-reviews.yaml#/QuizReviewResponse
+            example:
+              id: 8c9d0e1f-2233-4a44-9b55-6677889900aa
+              course_id: INT3306
+              external_quiz_id: quiz_midterm_01
+              portal_attempt_id: null
+              quiz_title: Bài kiểm tra giữa kỳ 1
+              disclaimer: Kết quả đánh giá của AI chỉ mang tính chất tham khảo, không thay thế điểm chính thức của giảng viên.
+              official_total_score: 0.5
+              ai_estimated_total_score: 1.0
+              has_complete_rubric: true
+              assessment_status: COMPLETE
+              portal_official_score: 7.5
+              portal_max_score: 10.0
+              data_source: MANUAL
+              assessment_limitations: null
+              created_at: '2026-12-14T14:15:00+00:00'
+              items:
+              - id: 11223344-5566-4777-8888-999900001111
+                question_number: 4
+                official_points: 0.5
+                ai_estimated_points: 1.0
+                is_discrepant: true
+                explanation: Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác thực theo rubric.
+                max_points: 1.0
+                assessment_limitations: null
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':
@@ -54,6 +96,31 @@
           application/json:
             schema:
               $ref: ../schemas/quiz-reviews.yaml#/QuizReviewResponse
+            example:
+              id: 8c9d0e1f-2233-4a44-9b55-6677889900aa
+              course_id: INT3306
+              external_quiz_id: quiz_midterm_01
+              portal_attempt_id: null
+              quiz_title: Bài kiểm tra giữa kỳ 1
+              disclaimer: Kết quả đánh giá của AI chỉ mang tính chất tham khảo, không thay thế điểm chính thức của giảng viên.
+              official_total_score: 0.5
+              ai_estimated_total_score: 1.0
+              has_complete_rubric: true
+              assessment_status: COMPLETE
+              portal_official_score: 7.5
+              portal_max_score: 10.0
+              data_source: MANUAL
+              assessment_limitations: null
+              created_at: '2026-12-14T14:15:00+00:00'
+              items:
+              - id: 11223344-5566-4777-8888-999900001111
+                question_number: 4
+                official_points: 0.5
+                ai_estimated_points: 1.0
+                is_discrepant: true
+                explanation: Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác thực theo rubric.
+                max_points: 1.0
+                assessment_limitations: null
       '401':
         $ref: ../common/responses.yaml#/UnauthorizedError
       '404':
@@ -87,6 +154,11 @@
         application/json:
           schema:
             $ref: ../schemas/quiz-reviews.yaml#/CommentSuggestionRequest
+          example:
+            purpose: REQUEST_REGRADE
+            tone: FORMAL
+            question_numbers:
+            - 4
     responses:
       '200':
         description: Nội dung comment gợi ý được sinh tức thời (không lưu DB)
@@ -94,6 +166,9 @@
           application/json:
             schema:
               $ref: ../schemas/quiz-reviews.yaml#/CommentSuggestionResponse
+            example:
+              suggested_comment: Em chào thầy/cô, em xin phép nhờ thầy/cô xem lại giúp em câu 4 của Bài kiểm tra giữa kỳ 1 ạ. Trong bài em có trình bày cả hai ý định tuyến và xác thực của API Gateway theo rubric. Em cảm ơn thầy/cô ạ.
+              disclaimer: Nội dung comment chỉ mang tính gợi ý; sinh viên tự kiểm tra và chịu trách nhiệm khi gửi giảng viên.
       '400':
         $ref: ../common/responses.yaml#/BadRequestError
       '401':

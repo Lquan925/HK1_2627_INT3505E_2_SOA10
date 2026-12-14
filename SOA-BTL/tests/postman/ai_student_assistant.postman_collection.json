@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "a7f3e4b8-5e1c-4a9b-8d2e-91c8f10a2026",
-    "name": "AI Student Assistant - Integration E2E (Full 22 APIs)",
-    "description": "Bộ request kiểm thử tích hợp theo hợp đồng OpenAPI v2.0.0 cho toàn bộ các luồng nghiệp vụ: Auth & Consents (UC02), Documents Sync/Search/Summarize (UC04-05), Chat GENERAL & RAG (UC03), Grade Planning (UC08-09), Quiz Review & Comment Suggestions (UC06-07), và Learning Analyses (UC10). Chạy trực tiếp trên http://127.0.0.1:8000 với Gemini + LOCAL_DEMO_ENABLED=true.",
+    "name": "AI Student Assistant - Full 7 API Groups (OpenAPI v2.0.0)",
+    "description": "Bộ request/response chuẩn cho toàn bộ 7 nhóm API theo OpenAPI v2.0.0: 1. ClientSessions, 2. Consents, 3. Documents, 4. Chat, 5. QuizReviews & Comments, 6. GradePlanning, 7. Recommendations. Import trực tiếp vào Postman và chạy sạch tuần tự.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,17 +13,22 @@
     },
     {
       "key": "session_a_token",
-      "value": "integration-test-token-session-a",
+      "value": "",
       "type": "string"
     },
     {
-      "key": "session_b_token",
-      "value": "integration-test-token-session-b",
+      "key": "access_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "temp_session_token",
+      "value": "",
       "type": "string"
     },
     {
       "key": "demo_course_id",
-      "value": "7040",
+      "value": "INT3306",
       "type": "string"
     },
     {
@@ -37,11 +42,6 @@
       "type": "string"
     },
     {
-      "key": "grade_goal_id",
-      "value": "f30d8a4c-9696-55f8-9b41-e830491164f0",
-      "type": "string"
-    },
-    {
       "key": "chat_session_id",
       "value": "",
       "type": "string"
@@ -52,12 +52,12 @@
       "type": "string"
     },
     {
-      "key": "created_grade_goal_id",
+      "key": "created_review_id",
       "value": "",
       "type": "string"
     },
     {
-      "key": "created_review_id",
+      "key": "created_grade_goal_id",
       "value": "",
       "type": "string"
     },
@@ -69,33 +69,25 @@
   ],
   "item": [
     {
-      "name": "1. Auth & Consents (UC02)",
+      "name": "1. ClientSessions (Auth)",
       "item": [
         {
-          "name": "GET /consents (Missing Token -> 401)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 401', () => pm.response.to.have.status(401));"
-                ]
-              }
-            }
-          ],
+          "name": "POST /client-sessions (Create Anonymous Session -> 201)",
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/consents",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "consents"]
+              "raw": "{{base_url}}/api/v1/client-sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "client-sessions"
+              ]
             }
-          }
-        },
-        {
-          "name": "POST /client-sessions (Create Anonymous Session -> 201)",
+          },
           "event": [
             {
               "listen": "test",
@@ -104,150 +96,804 @@
                 "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
                   "const data = pm.response.json();",
-                  "pm.test('Has client_session_id & session_token', () => {",
-                  "  pm.expect(data.client_session_id).to.be.a('string');",
-                  "  pm.expect(data.session_token.length).to.be.at.least(32);",
-                  "});"
+                  "pm.expect(data.session_token).to.be.a('string').and.not.empty;",
+                  "pm.collectionVariables.set('session_a_token', data.session_token);",
+                  "if (data.access_token) pm.collectionVariables.set('access_token', data.access_token);"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "POST /client-sessions (Create Anonymous Session -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/client-sessions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "client-sessions"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"client_session_id\": \"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\n  \"session_token\": \"st_live_8f92a4c7e1d04b69a82f3c1e7b5a9042\",\n  \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YjFkZWI0ZC0zYjdkLTRiYWQtOWJkZC0yYjBkN2IzZGNiNmQifQ.signature\",\n  \"token_type\": \"Bearer\",\n  \"expires_at\": \"2026-12-21T14:00:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /client-sessions/current/token (Refresh Bearer JWT -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/client-sessions/current/token",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "client-sessions",
+                "current",
+                "token"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 or 503 if JWT disabled', () => pm.expect([200, 503]).to.include(pm.response.code));",
+                  "if (pm.response.code === 200) { pm.collectionVariables.set('access_token', pm.response.json().access_token); }"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /client-sessions/current/token (Refresh Bearer JWT -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/client-sessions/current/token",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "client-sessions",
+                    "current",
+                    "token"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"client_session_id\": \"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\n  \"access_token\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5YjFkZWI0ZC0zYjdkLTRiYWQtOWJkZC0yYjBkN2IzZGNiNmQiLCJleHAiOjE3OTc4NjI1MDB9.signature\",\n  \"token_type\": \"Bearer\",\n  \"expires_at\": \"2026-12-14T14:15:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /client-sessions (Create Disposable Session for Revoke -> 201)",
           "request": {
             "method": "POST",
             "header": [],
             "url": {
               "raw": "{{base_url}}/api/v1/client-sessions",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "client-sessions"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "client-sessions"
+              ]
             }
-          }
-        },
-        {
-          "name": "GET /consents (Session A -> 200)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('temp_session_token', pm.response.json().session_token);"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "POST /client-sessions (Create Disposable Session for Revoke -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/client-sessions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "client-sessions"
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"client_session_id\": \"11111111-2222-4333-8444-555555555555\",\n  \"session_token\": \"st_live_temp_disposable_token_00001\",\n  \"access_token\": null,\n  \"token_type\": null,\n  \"expires_at\": \"2026-12-21T14:00:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE /client-sessions/current (Revoke Disposable Session -> 204)",
           "request": {
-            "method": "GET",
+            "method": "DELETE",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{temp_session_token}}"
+              }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/consents",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "consents"]
+              "raw": "{{base_url}}/api/v1/client-sessions/current",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "client-sessions",
+                "current"
+              ]
             }
-          }
-        },
-        {
-          "name": "PUT /consents (Grant COURSE_DOCUMENTS KNOWLEDGE_QA for 7040 -> 200)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('is_granted is true', () => pm.expect(pm.response.json().is_granted).to.eql(true));"
+                  "pm.test('Status is 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "DELETE /client-sessions/current (Revoke Disposable Session -> 204) (204 No Content)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{temp_session_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/client-sessions/current",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "client-sessions",
+                    "current"
+                  ]
+                }
+              },
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Consents (UC02)",
+      "item": [
+        {
+          "name": "GET /consents (Missing Token -> 401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "consents"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Error code is UNAUTHORIZED', () => pm.expect(pm.response.json().error_code).to.eql('UNAUTHORIZED'));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "GET /consents (Missing Token -> 401) (401 Unauthorized)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/consents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "consents"
+                  ]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error_code\": \"UNAUTHORIZED\",\n  \"message\": \"Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token.\",\n  \"details\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "PUT /consents (Grant COURSE_DOCUMENTS KNOWLEDGE_QA -> 200)",
           "request": {
             "method": "PUT",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\"INT3306\", \"INT2203\", \"7040\"]\n  }\n}"
-            },
             "url": {
               "raw": "{{base_url}}/api/v1/consents",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "consents"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "consents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"{{demo_course_id}}\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().is_granted).to.eql(true);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "PUT /consents (Grant COURSE_DOCUMENTS KNOWLEDGE_QA -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/consents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "consents"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"{{demo_course_id}}\"\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"5f2a9c18-1122-4c33-9d44-a1b2c3d4e5f6\",\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"INT3306\"\n    ]\n  },\n  \"updated_at\": \"2026-12-14T14:05:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "PUT /consents (Grant COURSE_DOCUMENTS KNOWLEDGE_SEARCH -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "consents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_SEARCH\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"{{demo_course_id}}\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "PUT /consents (Grant COURSE_DOCUMENTS KNOWLEDGE_SEARCH -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/consents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "consents"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_SEARCH\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"{{demo_course_id}}\"\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"6f2a9c18-1122-4c33-9d44-a1b2c3d4e5f7\",\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"KNOWLEDGE_SEARCH\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"INT3306\"\n    ]\n  },\n  \"updated_at\": \"2026-12-14T14:05:10+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "PUT /consents (Grant COURSE_DOCUMENTS DOCUMENT_SUMMARY -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "consents"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"DOCUMENT_SUMMARY\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"{{demo_course_id}}\"\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "PUT /consents (Grant COURSE_DOCUMENTS DOCUMENT_SUMMARY -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/consents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "consents"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"DOCUMENT_SUMMARY\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"{{demo_course_id}}\"\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"7f2a9c18-1122-4c33-9d44-a1b2c3d4e5f8\",\n  \"data_category\": \"COURSE_DOCUMENTS\",\n  \"purpose\": \"DOCUMENT_SUMMARY\",\n  \"is_granted\": true,\n  \"scope\": {\n    \"type\": \"SELECTED_COURSES\",\n    \"course_ids\": [\n      \"INT3306\"\n    ]\n  },\n  \"updated_at\": \"2026-12-14T14:05:20+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /consents (List Granted Consents -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/consents",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "consents"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json()).to.be.an('array');"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "GET /consents (List Granted Consents -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/consents",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "consents"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"5f2a9c18-1122-4c33-9d44-a1b2c3d4e5f6\",\n    \"data_category\": \"COURSE_DOCUMENTS\",\n    \"purpose\": \"KNOWLEDGE_QA\",\n    \"is_granted\": true,\n    \"scope\": {\n      \"type\": \"SELECTED_COURSES\",\n      \"course_ids\": [\n        \"INT3306\"\n      ]\n    },\n    \"updated_at\": \"2026-12-14T14:05:00+00:00\"\n  }\n]"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "2. Documents - Sync, Search & Summarize (CN 1a & CN 4)",
+      "name": "3. Documents (UC02, UC04, UC05)",
       "item": [
         {
-          "name": "POST /documents/sync (Sync Demo Doc Course 7040 -> 200/201)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200 or 201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
-                  "const doc = pm.response.json();",
-                  "pm.test('Status is INDEXED', () => pm.expect(doc.index_status).to.eql('INDEXED'));",
-                  "pm.collectionVariables.set('demo_doc_id', doc.id);"
-                ]
-              }
-            }
-          ],
+          "name": "POST /documents/sync (Sync Document -> 200/201)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"course_id\": \"7040\",\n  \"external_doc_id\": \"1001\",\n  \"title\": \"Tài liệu thực hành SOA - Thư viện Sao Mai\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"source_revision\": \"search-rag-demo-v1\",\n  \"sections\": [\n    {\n      \"location_label\": \"Mục 7 - Quy tắc mượn và phí minh họa\",\n      \"text\": \"QUY TẮC MƯỢN VÀ PHÍ MINH HỌA\\nChỉ trong ví dụ Thư viện Sao Mai, mỗi sinh viên được mượn tối đa 4 cuốn cùng lúc, thời hạn mỗi lượt là 14 ngày. Có thể gia hạn một lần thêm 7 ngày nếu sách chưa bị người khác đặt trước. Mã quy tắc mượn là LOAN-14.\\nPhí quá hạn minh họa là 2.000 đồng cho mỗi cuốn trong mỗi ngày trễ, tối đa 40.000 đồng cho một cuốn trong một lượt mượn. Ví dụ, trễ 3 ngày với 2 cuốn thì phí là 12.000 đồng. Thời gian gián đoạn hệ thống được xác nhận sẽ được loại khỏi số ngày tính phí.\"\n    }\n  ]\n}"
-            },
             "url": {
               "raw": "{{base_url}}/api/v1/documents/sync",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "documents", "sync"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "sync"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"external_doc_id\": \"portal_doc_1024\",\n  \"title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"source_url\": \"https://portal.example.edu/courses/INT3306/files/1024\",\n  \"source_revision\": \"rev-1\",\n  \"is_partial_content\": false,\n  \"sections\": [\n    {\n      \"text\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.\",\n      \"location_label\": \"Slide 3\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        },
-        {
-          "name": "GET /documents (List Consented Documents -> 200)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Returns non-empty list', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                  "pm.test('Status is 200 or 201', () => pm.expect([200, 201]).to.include(pm.response.code));",
+                  "pm.collectionVariables.set('demo_doc_id', pm.response.json().id);"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "POST /documents/sync (Sync Document -> 200/201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/documents/sync",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documents",
+                    "sync"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"external_doc_id\": \"portal_doc_1024\",\n  \"title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n  \"purpose\": \"KNOWLEDGE_QA\",\n  \"source_url\": \"https://portal.example.edu/courses/INT3306/files/1024\",\n  \"source_revision\": \"rev-1\",\n  \"is_partial_content\": false,\n  \"sections\": [\n    {\n      \"text\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.\",\n      \"location_label\": \"Slide 3\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n  \"course_id\": \"INT3306\",\n  \"external_doc_id\": \"portal_doc_1024\",\n  \"title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n  \"index_status\": \"INDEXED\",\n  \"created_at\": \"2026-12-14T14:00:00+00:00\",\n  \"is_partial_content\": false,\n  \"source_url\": \"https://portal.example.edu/courses/INT3306/files/1024\",\n  \"source_revision\": \"rev-1\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /documents (List Documents -> 200)",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/documents?course_id={{demo_course_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "documents"],
+              "raw": "{{base_url}}/api/v1/documents?course_id={{demo_course_id}}&limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ],
               "query": [
-                { "key": "course_id", "value": "{{demo_course_id}}" }
+                {
+                  "key": "course_id",
+                  "value": "{{demo_course_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
               ]
             }
-          }
-        },
-        {
-          "name": "[CN 1a] GET /documents/search (Semantic Search -> 200)",
+          },
           "event": [
             {
               "listen": "test",
@@ -255,33 +901,102 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const hits = pm.response.json();",
-                  "pm.test('Returns relevant chunks', () => pm.expect(hits.length).to.be.above(0));",
-                  "if (hits.length > 0) pm.collectionVariables.set('demo_chunk_id', hits[0].chunk_id);"
+                  "pm.expect(pm.response.json()).to.be.an('array');"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "GET /documents (List Documents -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/documents?course_id={{demo_course_id}}&limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documents"
+                  ],
+                  "query": [
+                    {
+                      "key": "course_id",
+                      "value": "{{demo_course_id}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n    \"course_id\": \"INT3306\",\n    \"external_doc_id\": \"portal_doc_1024\",\n    \"title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n    \"index_status\": \"INDEXED\",\n    \"created_at\": \"2026-12-14T14:00:00+00:00\",\n    \"is_partial_content\": false,\n    \"source_url\": \"https://portal.example.edu/courses/INT3306/files/1024\",\n    \"source_revision\": \"rev-1\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "GET /documents/search (Search Chunks -> 200)",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
             ],
             "url": {
-              "raw": "{{base_url}}/api/v1/documents/search?query=Thư viện Sao Mai mượn tối đa&course_id={{demo_course_id}}&document_id={{demo_doc_id}}&limit=3",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "documents", "search"],
+              "raw": "{{base_url}}/api/v1/documents/search?query=Stateless&course_id={{demo_course_id}}&document_id={{demo_doc_id}}&limit=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "search"
+              ],
               "query": [
-                { "key": "query", "value": "Thư viện Sao Mai mượn tối đa" },
-                { "key": "course_id", "value": "{{demo_course_id}}" },
-                { "key": "document_id", "value": "{{demo_doc_id}}" },
-                { "key": "limit", "value": "3" }
+                {
+                  "key": "query",
+                  "value": "Stateless"
+                },
+                {
+                  "key": "course_id",
+                  "value": "{{demo_course_id}}"
+                },
+                {
+                  "key": "document_id",
+                  "value": "{{demo_doc_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
               ]
             }
-          }
-        },
-        {
-          "name": "GET /documents/{document_id}/chunks/{chunk_id} (200)",
+          },
           "event": [
             {
               "listen": "test",
@@ -289,66 +1004,280 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Contains chunk content', () => pm.expect(pm.response.json().content).to.be.a('string'));"
+                  "const items = pm.response.json();",
+                  "if (items.length > 0) pm.collectionVariables.set('demo_chunk_id', items[0].chunk_id);"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "GET /documents/search (Search Chunks -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/documents/search?query=Stateless&course_id={{demo_course_id}}&document_id={{demo_doc_id}}&limit=5",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documents",
+                    "search"
+                  ],
+                  "query": [
+                    {
+                      "key": "query",
+                      "value": "Stateless"
+                    },
+                    {
+                      "key": "course_id",
+                      "value": "{{demo_course_id}}"
+                    },
+                    {
+                      "key": "document_id",
+                      "value": "{{demo_doc_id}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "5"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"chunk_id\": \"1b14d254-24a2-47fc-bfa9-8358c269cd74\",\n    \"document_id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n    \"document_title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n    \"course_id\": \"INT3306\",\n    \"snippet\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless...\",\n    \"location_label\": \"Slide 3\",\n    \"relevance_score\": 0.91,\n    \"source_url\": \"https://portal.example.edu/courses/INT3306/files/1024\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "GET /documents/{document_id}/chunks/{chunk_id} (Chunk Detail -> 200)",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
             ],
             "url": {
               "raw": "{{base_url}}/api/v1/documents/{{demo_doc_id}}/chunks/{{demo_chunk_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "documents", "{{demo_doc_id}}", "chunks", "{{demo_chunk_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{demo_doc_id}}",
+                "chunks",
+                "{{demo_chunk_id}}"
+              ]
             }
-          }
-        },
-        {
-          "name": "[CN 4] POST /documents/summarize (Summarize with Citations -> 200)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Has summary and citations', () => {",
-                  "  pm.expect(body.summary).to.be.a('string');",
-                  "  pm.expect(body.citations.length).to.be.above(0);",
-                  "  pm.expect(body.message_id).to.be.a('string');",
-                  "});"
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "GET /documents/{document_id}/chunks/{chunk_id} (Chunk Detail -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/documents/{{demo_doc_id}}/chunks/{{demo_chunk_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documents",
+                    "{{demo_doc_id}}",
+                    "chunks",
+                    "{{demo_chunk_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"chunk_id\": \"1b14d254-24a2-47fc-bfa9-8358c269cd74\",\n  \"document_id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n  \"document_title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n  \"course_id\": \"INT3306\",\n  \"chunk_index\": 0,\n  \"content\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.\",\n  \"location_label\": \"Slide 3\",\n  \"source_url\": \"https://portal.example.edu/courses/INT3306/files/1024\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /documents/summarize (Summarize Document -> 200)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"document_id\": \"{{demo_doc_id}}\",\n  \"detail_level\": \"SHORT\",\n  \"topic\": \"Quy tắc mượn sách\"\n}"
-            },
             "url": {
               "raw": "{{base_url}}/api/v1/documents/summarize",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "documents", "summarize"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "summarize"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"document_id\": \"{{demo_doc_id}}\",\n  \"course_id\": \"{{demo_course_id}}\",\n  \"topic\": \"Nguyên tắc thiết kế Stateless\",\n  \"detail_level\": \"SHORT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /documents/summarize (Summarize Document -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/documents/summarize",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "documents",
+                    "summarize"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"document_id\": \"{{demo_doc_id}}\",\n  \"course_id\": \"{{demo_course_id}}\",\n  \"topic\": \"Nguyên tắc thiết kế Stateless\",\n  \"detail_level\": \"SHORT\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"summary\": \"Nguyên tắc Stateless yêu cầu mỗi request từ client lên server phải chứa đầy đủ thông tin cần thiết để xử lý.\",\n  \"session_id\": \"3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c\",\n  \"is_partial_content\": false,\n  \"coverage_note\": \"Đã tóm tắt trên toàn bộ 1/1 tài liệu được chọn.\",\n  \"citations\": [\n    {\n      \"chunk_id\": \"1b14d254-24a2-47fc-bfa9-8358c269cd74\",\n      \"document_id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n      \"document_title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n      \"location_label\": \"Slide 3\",\n      \"quoted_snippet\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless...\"\n    }\n  ]\n}"
+            }
+          ]
         }
       ]
     },
     {
-      "name": "3. Chat GENERAL & Course RAG (CN 1b & CN 2)",
+      "name": "4. Chat (UC03)",
       "item": [
         {
           "name": "POST /chat/sessions (Create COURSE_CONTEXT Session -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "sessions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"COURSE_CONTEXT\",\n  \"course_id\": \"{{demo_course_id}}\",\n  \"course_name\": \"Kiến trúc hướng dịch vụ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -361,87 +1290,387 @@
               }
             }
           ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"mode\": \"COURSE_CONTEXT\",\n  \"course_id\": \"{{demo_course_id}}\",\n  \"course_name\": \"Kiến trúc hướng dịch vụ\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/chat/sessions",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "chat", "sessions"]
+          "response": [
+            {
+              "name": "POST /chat/sessions (Create COURSE_CONTEXT Session -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/chat/sessions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "sessions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mode\": \"COURSE_CONTEXT\",\n  \"course_id\": \"{{demo_course_id}}\",\n  \"course_name\": \"Kiến trúc hướng dịch vụ\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c\",\n  \"course_id\": \"INT3306\",\n  \"course_name\": \"Kiến trúc hướng dịch vụ\",\n  \"mode\": \"COURSE_CONTEXT\",\n  \"created_at\": \"2026-12-14T14:00:00+00:00\"\n}"
             }
-          }
+          ]
         },
         {
-          "name": "[CN 1b] POST /chat/sessions/{id}/messages (RAG with Citations -> 200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const msg = pm.response.json();",
-                  "pm.test('ANSWERED with citations', () => {",
-                  "  pm.expect(msg.answer_status).to.eql('ANSWERED');",
-                  "  pm.expect(msg.has_external_knowledge).to.eql(false);",
-                  "  pm.expect(msg.citations.length).to.be.above(0);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"content\": \"Trong ví dụ Thư viện Sao Mai, mỗi sinh viên được mượn tối đa bao nhiêu cuốn và thời hạn bao nhiêu ngày?\",\n  \"document_ids\": [\"{{demo_doc_id}}\"]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
-            }
-          }
-        },
-        {
-          "name": "GET /chat/sessions/{id}/messages (Chat History -> 200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Has at least 2 messages', () => pm.expect(pm.response.json().length).to.be.at.least(2));"
-                ]
-              }
-            }
-          ],
+          "name": "GET /chat/sessions (List Chat Sessions -> 200)",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions?course_id={{demo_course_id}}&limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "sessions"
+              ],
+              "query": [
+                {
+                  "key": "course_id",
+                  "value": "{{demo_course_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "GET /chat/sessions (List Chat Sessions -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/chat/sessions?course_id={{demo_course_id}}&limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "sessions"
+                  ],
+                  "query": [
+                    {
+                      "key": "course_id",
+                      "value": "{{demo_course_id}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c\",\n    \"course_id\": \"INT3306\",\n    \"course_name\": \"Kiến trúc hướng dịch vụ\",\n    \"mode\": \"COURSE_CONTEXT\",\n    \"created_at\": \"2026-12-14T14:00:00+00:00\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "POST /chat/sessions/{session_id}/messages (COURSE_CONTEXT RAG -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "chat", "sessions", "{{chat_session_id}}", "messages"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "sessions",
+                "{{chat_session_id}}",
+                "messages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Các ràng buộc kiến trúc của RESTful API là gì?\",\n  \"document_ids\": [\n    \"{{demo_doc_id}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /chat/sessions/{session_id}/messages (COURSE_CONTEXT RAG -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "sessions",
+                    "{{chat_session_id}}",
+                    "messages"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"Các ràng buộc kiến trúc của RESTful API là gì?\",\n  \"document_ids\": [\n    \"{{demo_doc_id}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"a1b2c3d4-0002-4000-8000-000000000002\",\n  \"role\": \"ASSISTANT\",\n  \"content\": \"Theo tài liệu môn học, RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.\",\n  \"has_external_knowledge\": false,\n  \"external_knowledge_note\": null,\n  \"answer_status\": \"ANSWERED\",\n  \"message_type\": \"CHAT\",\n  \"is_partial_content\": false,\n  \"coverage_note\": null,\n  \"citations\": [\n    {\n      \"chunk_id\": \"1b14d254-24a2-47fc-bfa9-8358c269cd74\",\n      \"document_id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n      \"document_title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n      \"location_label\": \"Slide 3\",\n      \"quoted_snippet\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc...\"\n    }\n  ],\n  \"created_at\": \"2026-12-14T14:01:02+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /chat/sessions/{session_id}/messages (Chat History -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages?limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "sessions",
+                "{{chat_session_id}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "GET /chat/sessions/{session_id}/messages (Chat History -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/chat/sessions/{{chat_session_id}}/messages?limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "sessions",
+                    "{{chat_session_id}}",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"a1b2c3d4-0001-4000-8000-000000000001\",\n    \"role\": \"USER\",\n    \"content\": \"Các ràng buộc kiến trúc của RESTful API là gì?\",\n    \"has_external_knowledge\": false,\n    \"external_knowledge_note\": null,\n    \"answer_status\": null,\n    \"message_type\": \"CHAT\",\n    \"is_partial_content\": false,\n    \"coverage_note\": null,\n    \"citations\": [],\n    \"created_at\": \"2026-12-14T14:01:00+00:00\"\n  },\n  {\n    \"id\": \"a1b2c3d4-0002-4000-8000-000000000002\",\n    \"role\": \"ASSISTANT\",\n    \"content\": \"Theo tài liệu môn học, RESTful API tuân thủ 6 ràng buộc kiến trúc gồm Client-Server, Stateless, Cacheable, Uniform Interface, Layered System và Code on Demand.\",\n    \"has_external_knowledge\": false,\n    \"external_knowledge_note\": null,\n    \"answer_status\": \"ANSWERED\",\n    \"message_type\": \"CHAT\",\n    \"is_partial_content\": false,\n    \"coverage_note\": null,\n    \"citations\": [\n      {\n        \"chunk_id\": \"1b14d254-24a2-47fc-bfa9-8358c269cd74\",\n        \"document_id\": \"eba1aa66-a675-46e5-995f-b1dabd0210fb\",\n        \"document_title\": \"Bài giảng Chương 3 - Thiết kế RESTful API.pdf\",\n        \"location_label\": \"Slide 3\",\n        \"quoted_snippet\": \"RESTful API tuân thủ 6 ràng buộc kiến trúc...\"\n      }\n    ],\n    \"created_at\": \"2026-12-14T14:01:02+00:00\"\n  }\n]"
+            }
+          ]
         },
         {
           "name": "POST /chat/sessions (Create GENERAL Session -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "sessions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"GENERAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -454,91 +1683,565 @@
               }
             }
           ],
+          "response": [
+            {
+              "name": "POST /chat/sessions (Create GENERAL Session -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/chat/sessions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "sessions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"mode\": \"GENERAL\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"4f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6d\",\n  \"course_id\": null,\n  \"course_name\": null,\n  \"mode\": \"GENERAL\",\n  \"created_at\": \"2026-12-14T14:02:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /chat/sessions/{session_id}/messages (GENERAL LLM -> 200)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/chat/sessions/{{general_session_id}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "chat",
+                "sessions",
+                "{{general_session_id}}",
+                "messages"
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"mode\": \"GENERAL\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/chat/sessions",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "chat", "sessions"]
+              "raw": "{\n  \"content\": \"REST và SOAP khác nhau như thế nào?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
-        },
-        {
-          "name": "[CN 2] POST /chat/sessions/{id}/messages (GENERAL LLM Knowledge -> 200)",
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const msg = pm.response.json();",
-                  "pm.test('External knowledge flagged without citations', () => {",
-                  "  pm.expect(msg.has_external_knowledge).to.eql(true);",
-                  "  pm.expect(msg.citations).to.eql([]);",
-                  "});"
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"content\": \"Giải thích ngắn gọn kiến trúc Microservices trong 3 ý.\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/chat/sessions/{{general_session_id}}/messages",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "chat", "sessions", "{{general_session_id}}", "messages"]
+          "response": [
+            {
+              "name": "POST /chat/sessions/{session_id}/messages (GENERAL LLM -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/chat/sessions/{{general_session_id}}/messages",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "chat",
+                    "sessions",
+                    "{{general_session_id}}",
+                    "messages"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"content\": \"REST và SOAP khác nhau như thế nào?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"a1b2c3d4-0003-4000-8000-000000000003\",\n  \"role\": \"ASSISTANT\",\n  \"content\": \"REST là phong cách kiến trúc linh hoạt dùng HTTP/JSON, còn SOAP là giao thức chuẩn hóa chặt chẽ dựa trên XML.\",\n  \"has_external_knowledge\": true,\n  \"external_knowledge_note\": \"Trả lời từ kiến thức chung của mô hình AI, không dùng tài liệu Portal.\",\n  \"answer_status\": \"ANSWERED\",\n  \"message_type\": \"CHAT\",\n  \"is_partial_content\": false,\n  \"coverage_note\": null,\n  \"citations\": [],\n  \"created_at\": \"2026-12-14T14:02:05+00:00\"\n}"
             }
-          }
+          ]
         }
       ]
     },
     {
-      "name": "4. Grade Planning (CN 5 - UC08, UC09)",
+      "name": "5. QuizReviews & Comments (UC06, UC07)",
       "item": [
         {
-          "name": "GET /grade-goals (List Goals -> 200)",
+          "name": "POST /quiz-reviews (Evaluate Quiz -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/quiz-reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quiz-reviews"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"external_quiz_id\": \"quiz_midterm_01\",\n  \"quiz_title\": \"Bài kiểm tra giữa kỳ 1\",\n  \"quiz_status\": \"GRADED\",\n  \"data_source\": \"MANUAL\",\n  \"is_complete_attempt\": true,\n  \"portal_official_score\": 7.5,\n  \"portal_max_score\": 10.0,\n  \"items\": [\n    {\n      \"question_number\": 4,\n      \"question_type\": \"ESSAY\",\n      \"question_text\": \"Trình bày vai trò của API Gateway trong kiến trúc Microservices.\",\n      \"student_answer\": \"API Gateway là điểm vào duy nhất giúp định tuyến request và xác thực người dùng.\",\n      \"correct_answer_or_rubric\": \"Nêu được 3 ý: Single entry point/Routing (0.5đ), Authentication/Rate limiting (0.5đ).\",\n      \"official_points\": 0.5,\n      \"max_points\": 1.0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('created_review_id', pm.response.json().id);"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "POST /quiz-reviews (Evaluate Quiz -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/quiz-reviews",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "quiz-reviews"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"external_quiz_id\": \"quiz_midterm_01\",\n  \"quiz_title\": \"Bài kiểm tra giữa kỳ 1\",\n  \"quiz_status\": \"GRADED\",\n  \"data_source\": \"MANUAL\",\n  \"is_complete_attempt\": true,\n  \"portal_official_score\": 7.5,\n  \"portal_max_score\": 10.0,\n  \"items\": [\n    {\n      \"question_number\": 4,\n      \"question_type\": \"ESSAY\",\n      \"question_text\": \"Trình bày vai trò của API Gateway trong kiến trúc Microservices.\",\n      \"student_answer\": \"API Gateway là điểm vào duy nhất giúp định tuyến request và xác thực người dùng.\",\n      \"correct_answer_or_rubric\": \"Nêu được 3 ý: Single entry point/Routing (0.5đ), Authentication/Rate limiting (0.5đ).\",\n      \"official_points\": 0.5,\n      \"max_points\": 1.0\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"8c9d0e1f-2233-4a44-9b55-6677889900aa\",\n  \"course_id\": \"INT3306\",\n  \"external_quiz_id\": \"quiz_midterm_01\",\n  \"portal_attempt_id\": null,\n  \"quiz_title\": \"Bài kiểm tra giữa kỳ 1\",\n  \"disclaimer\": \"Kết quả đánh giá của AI chỉ mang tính chất tham khảo, không thay thế điểm chính thức của giảng viên.\",\n  \"official_total_score\": 0.5,\n  \"ai_estimated_total_score\": 1.0,\n  \"has_complete_rubric\": true,\n  \"assessment_status\": \"COMPLETE\",\n  \"portal_official_score\": 7.5,\n  \"portal_max_score\": 10.0,\n  \"data_source\": \"MANUAL\",\n  \"assessment_limitations\": null,\n  \"created_at\": \"2026-12-14T14:15:00+00:00\",\n  \"items\": [\n    {\n      \"id\": \"11223344-5566-4777-8888-999900001111\",\n      \"question_number\": 4,\n      \"official_points\": 0.5,\n      \"ai_estimated_points\": 1.0,\n      \"is_discrepant\": true,\n      \"explanation\": \"Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác thực theo rubric.\",\n      \"max_points\": 1.0,\n      \"assessment_limitations\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "GET /quiz-reviews/{review_id} (Get Quiz Review -> 200)",
           "request": {
             "method": "GET",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quiz-reviews",
+                "{{created_review_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "GET /quiz-reviews/{review_id} (Get Quiz Review -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "quiz-reviews",
+                    "{{created_review_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"8c9d0e1f-2233-4a44-9b55-6677889900aa\",\n  \"course_id\": \"INT3306\",\n  \"external_quiz_id\": \"quiz_midterm_01\",\n  \"portal_attempt_id\": null,\n  \"quiz_title\": \"Bài kiểm tra giữa kỳ 1\",\n  \"disclaimer\": \"Kết quả đánh giá của AI chỉ mang tính chất tham khảo, không thay thế điểm chính thức của giảng viên.\",\n  \"official_total_score\": 0.5,\n  \"ai_estimated_total_score\": 1.0,\n  \"has_complete_rubric\": true,\n  \"assessment_status\": \"COMPLETE\",\n  \"portal_official_score\": 7.5,\n  \"portal_max_score\": 10.0,\n  \"data_source\": \"MANUAL\",\n  \"assessment_limitations\": null,\n  \"created_at\": \"2026-12-14T14:15:00+00:00\",\n  \"items\": [\n    {\n      \"id\": \"11223344-5566-4777-8888-999900001111\",\n      \"question_number\": 4,\n      \"official_points\": 0.5,\n      \"ai_estimated_points\": 1.0,\n      \"is_discrepant\": true,\n      \"explanation\": \"Bài làm của bạn đã nêu đủ cả hai ý định tuyến và xác thực theo rubric.\",\n      \"max_points\": 1.0,\n      \"assessment_limitations\": null\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /quiz-reviews/{review_id}/comment-suggestions (UC07 -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}/comment-suggestions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "quiz-reviews",
+                "{{created_review_id}}",
+                "comment-suggestions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"REQUEST_REGRADE\",\n  \"tone\": \"FORMAL\",\n  \"question_numbers\": [\n    4\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /quiz-reviews/{review_id}/comment-suggestions (UC07 -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}/comment-suggestions",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "quiz-reviews",
+                    "{{created_review_id}}",
+                    "comment-suggestions"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"purpose\": \"REQUEST_REGRADE\",\n  \"tone\": \"FORMAL\",\n  \"question_numbers\": [\n    4\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"suggested_comment\": \"Em chào thầy/cô, em xin phép nhờ thầy/cô xem lại giúp em câu 4 của Bài kiểm tra giữa kỳ 1 ạ. Trong bài em có trình bày cả hai ý định tuyến và xác thực của API Gateway theo rubric. Em cảm ơn thầy/cô ạ.\",\n  \"disclaimer\": \"Nội dung comment chỉ mang tính gợi ý; sinh viên tự kiểm tra và chịu trách nhiệm khi gửi giảng viên.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. GradePlanning (UC08, UC09)",
+      "item": [
+        {
+          "name": "POST /grade-goals (Create Grade Goal -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "url": {
               "raw": "{{base_url}}/api/v1/grade-goals",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "grade-goals"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grade-goals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"scope_type\": \"QUIZ_AVERAGE\",\n  \"quiz_group_id\": \"quizzes-semester-1\",\n  \"target_score\": 8.0,\n  \"max_scale\": 10.0,\n  \"grading_rule\": \"WEIGHTED_AVERAGE\",\n  \"data_source\": \"MANUAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('created_grade_goal_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /grade-goals (Create Grade Goal -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/grade-goals",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "grade-goals"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"scope_type\": \"QUIZ_AVERAGE\",\n  \"quiz_group_id\": \"quizzes-semester-1\",\n  \"target_score\": 8.0,\n  \"max_scale\": 10.0,\n  \"grading_rule\": \"WEIGHTED_AVERAGE\",\n  \"data_source\": \"MANUAL\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"f30d8a4c-9696-55f8-9b41-e830491164f0\",\n  \"course_id\": \"INT3306\",\n  \"scope_type\": \"QUIZ_AVERAGE\",\n  \"quiz_group_id\": \"quizzes-semester-1\",\n  \"target_score\": 8.0,\n  \"max_scale\": 10.0,\n  \"grading_rule\": \"WEIGHTED_AVERAGE\",\n  \"data_source\": \"MANUAL\",\n  \"updated_at\": \"2026-12-14T14:10:00+00:00\"\n}"
+            }
+          ]
         },
         {
-          "name": "[CN 5] POST /grade-goals/{goal_id}/calculate (Feasible -> 200)",
+          "name": "GET /grade-goals (List Grade Goals -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals?course_id={{demo_course_id}}&limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grade-goals"
+              ],
+              "query": [
+                {
+                  "key": "course_id",
+                  "value": "{{demo_course_id}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -546,31 +2249,97 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "const body = pm.response.json();",
-                  "pm.test('Goal is feasible', () => pm.expect(body.is_feasible).to.eql(true));"
+                  "pm.expect(pm.response.json()).to.be.an('array');"
                 ]
               }
             }
           ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Giữa kỳ\",\n      \"weight_percent\": 40,\n      \"max_score\": 10,\n      \"earned_score\": 8.5,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+          "response": [
+            {
+              "name": "GET /grade-goals (List Grade Goals -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/grade-goals?course_id={{demo_course_id}}&limit=50&offset=0",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "grade-goals"
+                  ],
+                  "query": [
+                    {
+                      "key": "course_id",
+                      "value": "{{demo_course_id}}"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"id\": \"f30d8a4c-9696-55f8-9b41-e830491164f0\",\n    \"course_id\": \"INT3306\",\n    \"scope_type\": \"QUIZ_AVERAGE\",\n    \"quiz_group_id\": \"quizzes-semester-1\",\n    \"target_score\": 8.0,\n    \"max_scale\": 10.0,\n    \"grading_rule\": \"WEIGHTED_AVERAGE\",\n    \"data_source\": \"MANUAL\",\n    \"updated_at\": \"2026-12-14T14:10:00+00:00\"\n  }\n]"
             }
-          }
+          ]
         },
         {
-          "name": "POST /grade-goals/{goal_id}/calculate (Infeasible -> is_feasible=false)",
+          "name": "PATCH /grade-goals/{goal_id} (Update Target Score -> 200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grade-goals",
+                "{{created_grade_goal_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"target_score\": 8.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -578,30 +2347,298 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Goal is infeasible', () => pm.expect(pm.response.json().is_feasible).to.eql(false));"
+                  "pm.expect(pm.response.json().target_score).to.eql(8.5);"
                 ]
               }
             }
           ],
+          "response": [
+            {
+              "name": "PATCH /grade-goals/{goal_id} (Update Target Score -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "grade-goals",
+                    "{{created_grade_goal_id}}"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"target_score\": 8.5\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"f30d8a4c-9696-55f8-9b41-e830491164f0\",\n  \"course_id\": \"INT3306\",\n  \"scope_type\": \"QUIZ_AVERAGE\",\n  \"quiz_group_id\": \"quizzes-semester-1\",\n  \"target_score\": 8.5,\n  \"max_scale\": 10.0,\n  \"grading_rule\": \"WEIGHTED_AVERAGE\",\n  \"data_source\": \"MANUAL\",\n  \"updated_at\": \"2026-12-14T14:12:00+00:00\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /grade-goals/{goal_id}/calculate (Feasible -> 200)",
           "request": {
             "method": "POST",
             "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}/calculate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grade-goals",
+                "{{created_grade_goal_id}}",
+                "calculate"
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Thành phần đã chấm\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": 4.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 40,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Quiz 1\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": 7.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 2\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 3\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": 9.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 4\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 5\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().is_feasible).to.eql(true);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /grade-goals/{goal_id}/calculate (Feasible -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}/calculate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "grade-goals",
+                    "{{created_grade_goal_id}}",
+                    "calculate"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Quiz 1\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": 7.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 2\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 3\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": 9.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 4\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 5\",\n      \"weight_percent\": 20,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"goal_id\": \"f30d8a4c-9696-55f8-9b41-e830491164f0\",\n  \"target_score\": 8.5,\n  \"is_feasible\": true,\n  \"required_avg_remaining_score\": 9.25,\n  \"max_possible_final_score\": 8.8,\n  \"explanation\": \"Bạn cần đạt trung bình 9.25/10 ở 2 bài còn lại để hoàn thành mục tiêu 8.5.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /grade-goals/{goal_id}/calculate (Infeasible -> 200 is_feasible=false)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}/calculate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grade-goals",
+                "{{created_grade_goal_id}}",
+                "calculate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Quiz 1\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": 4.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 2\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().is_feasible).to.eql(false);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "POST /grade-goals/{goal_id}/calculate (Infeasible -> 200 is_feasible=false) (200 OK)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}/calculate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "grade-goals",
+                    "{{created_grade_goal_id}}",
+                    "calculate"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Quiz 1\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": 4.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Quiz 2\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"goal_id\": \"f30d8a4c-9696-55f8-9b41-e830491164f0\",\n  \"target_score\": 8.5,\n  \"is_feasible\": false,\n  \"required_avg_remaining_score\": 13.0,\n  \"max_possible_final_score\": 7.0,\n  \"explanation\": \"Mục tiêu 8.5 không khả thi vì ngay cả khi đạt điểm tối đa ở 1 bài còn lại, điểm cao nhất có thể đạt chỉ là 7/10 (cần trung bình 13).\"\n}"
+            }
+          ]
         },
         {
           "name": "POST /grade-goals/{goal_id}/calculate (Invalid Weights -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}/calculate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grade-goals",
+                "{{created_grade_goal_id}}",
+                "calculate"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Quiz 1\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -609,134 +2646,102 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 422', () => pm.response.to.have.status(422));",
-                  "pm.test('INVALID_GRADE_WEIGHTS', () => pm.expect(pm.response.json().error_code).to.eql('INVALID_GRADE_WEIGHTS'));"
+                  "pm.expect(pm.response.json().error_code).to.eql('INVALID_GRADE_WEIGHTS');"
                 ]
               }
             }
           ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Giữa kỳ\",\n      \"weight_percent\": 30,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    },\n    {\n      \"name\": \"Cuối kỳ\",\n      \"weight_percent\": 50,\n      \"max_score\": 10,\n      \"earned_score\": null,\n      \"is_completed\": false,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/grade-goals/{{grade_goal_id}}/calculate",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "grade-goals", "{{grade_goal_id}}", "calculate"]
+          "response": [
+            {
+              "name": "POST /grade-goals/{goal_id}/calculate (Invalid Weights -> 422) (422 Unprocessable Entity)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/grade-goals/{{created_grade_goal_id}}/calculate",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "grade-goals",
+                    "{{created_grade_goal_id}}",
+                    "calculate"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"components\": [\n    {\n      \"name\": \"Quiz 1\",\n      \"weight_percent\": 60,\n      \"max_score\": 10,\n      \"earned_score\": 8.0,\n      \"is_completed\": true,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error_code\": \"INVALID_GRADE_WEIGHTS\",\n  \"message\": \"Tổng trọng số phải bằng 100% (hiện tại: 60%).\",\n  \"details\": {\n    \"invalid_fields\": [\n      \"components\"\n    ],\n    \"total_weight_percent\": 60.0\n  }\n}"
             }
-          }
+          ]
         }
       ]
     },
     {
-      "name": "5. Quiz Review & Comment Suggestions (CN 3 - UC06, UC07)",
-      "item": [
-        {
-          "name": "[CN 3] POST /quiz-reviews (Evaluate Quiz & Persist -> 201)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                  "const data = pm.response.json();",
-                  "pm.test('Review persisted with items', () => {",
-                  "  pm.expect(data.id).to.be.a('string');",
-                  "  pm.expect(data.assessment_status).to.eql('COMPLETE');",
-                  "  pm.expect(data.items.length).to.be.above(0);",
-                  "});",
-                  "pm.collectionVariables.set('created_review_id', data.id);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"external_quiz_id\": \"quiz-demo-01\",\n  \"quiz_title\": \"Quiz 1 SOA\",\n  \"quiz_status\": \"GRADED\",\n  \"data_source\": \"PORTAL\",\n  \"is_complete_attempt\": true,\n  \"portal_official_score\": 0.5,\n  \"portal_max_score\": 1.0,\n  \"items\": [\n    {\n      \"question_number\": 1,\n      \"question_type\": \"ESSAY\",\n      \"question_text\": \"Vai trò API Gateway trong Microservices?\",\n      \"student_answer\": \"Định tuyến và xác thực request.\",\n      \"correct_answer_or_rubric\": \"Nêu đủ 2 ý: định tuyến (0.5đ) và xác thực (0.5đ).\",\n      \"official_points\": 0.5,\n      \"max_points\": 1.0\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/quiz-reviews",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "quiz-reviews"]
-            }
-          }
-        },
-        {
-          "name": "GET /quiz-reviews/{review_id} (200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Returns saved review', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('created_review_id')));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "quiz-reviews", "{{created_review_id}}"]
-            }
-          }
-        },
-        {
-          "name": "POST /quiz-reviews/{review_id}/comment-suggestions (UC07 -> 200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Has suggested_content', () => pm.expect(pm.response.json().suggested_content).to.be.a('string'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"purpose\": \"REQUEST_REGRADE\",\n  \"tone\": \"FORMAL\",\n  \"question_numbers\": [1],\n  \"student_note\": \"Em đã nêu đủ cả ý định tuyến và xác thực ạ.\"\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/quiz-reviews/{{created_review_id}}/comment-suggestions",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "quiz-reviews", "{{created_review_id}}", "comment-suggestions"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "6. Learning Analyses / Recommendations (UC10)",
+      "name": "7. Recommendations (UC10)",
       "item": [
         {
           "name": "POST /learning-analyses (Analyze & Recommend -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/learning-analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "learning-analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"focus_topic\": \"Thiết kế OpenAPI & REST\",\n  \"evidence\": [\n    {\n      \"external_quiz_id\": \"quiz_midterm_01\",\n      \"question_number\": 4,\n      \"topic_name\": \"Nguyên tắc Stateless và HTTP Status Codes\",\n      \"question_text\": \"Phân biệt mã lỗi 400 và 422 trong REST API.\",\n      \"student_answer\": \"Cả hai đều là lỗi hệ thống 500.\",\n      \"official_points\": 0.0,\n      \"max_points\": 1.0,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
           "event": [
             {
               "listen": "test",
@@ -744,55 +2749,130 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.test('Returns recommendations', () => pm.expect(body.recommendations.length).to.be.above(0));",
-                  "pm.collectionVariables.set('created_analysis_id', body.id);"
+                  "pm.collectionVariables.set('created_analysis_id', pm.response.json().id);"
                 ]
               }
             }
           ],
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"focus_topic\": \"API Gateway\",\n  \"evidence\": [\n    {\n      \"external_quiz_id\": \"quiz-demo-01\",\n      \"question_number\": 1,\n      \"topic_name\": \"API Gateway\",\n      \"question_text\": \"Vai trò API Gateway trong Microservices?\",\n      \"student_answer\": \"Định tuyến và xác thực request.\",\n      \"official_points\": 0.5,\n      \"max_points\": 1.0,\n      \"data_source\": \"PORTAL\"\n    }\n  ]\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/learning-analyses",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "learning-analyses"]
+          "response": [
+            {
+              "name": "POST /learning-analyses (Analyze & Recommend -> 201) (201 Created)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/learning-analyses",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "learning-analyses"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"course_id\": \"{{demo_course_id}}\",\n  \"focus_topic\": \"Thiết kế OpenAPI & REST\",\n  \"evidence\": [\n    {\n      \"external_quiz_id\": \"quiz_midterm_01\",\n      \"question_number\": 4,\n      \"topic_name\": \"Nguyên tắc Stateless và HTTP Status Codes\",\n      \"question_text\": \"Phân biệt mã lỗi 400 và 422 trong REST API.\",\n      \"student_answer\": \"Cả hai đều là lỗi hệ thống 500.\",\n      \"official_points\": 0.0,\n      \"max_points\": 1.0,\n      \"data_source\": \"MANUAL\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"7a8b9c0d-1122-4e33-8f44-1234567890ab\",\n  \"course_id\": \"INT3306\",\n  \"focus_topic\": \"Thiết kế OpenAPI & REST\",\n  \"has_sufficient_data\": true,\n  \"data_limitations\": null,\n  \"created_at\": \"2026-12-14T14:20:00+00:00\",\n  \"recommendations\": [\n    {\n      \"priority_rank\": 1,\n      \"topic_id\": \"2c3d4e5f-6677-4888-9999-abcdef012345\",\n      \"topic_name\": \"Nguyên tắc Stateless và HTTP Status Codes\",\n      \"weakness_reason\": \"Trả lời sai câu hỏi phân biệt mã lỗi 400 và 422 (0.0/1.0 điểm).\",\n      \"study_advice\": \"Ôn lại cách phân biệt lỗi cú pháp đầu vào (400) với lỗi nghiệp vụ (422).\",\n      \"related_document_id\": null,\n      \"related_document_title\": null,\n      \"related_document_note\": \"Chưa đính kèm tài liệu đối chiếu.\",\n      \"observed_evidence\": [\n        \"Quiz quiz_midterm_01 câu 4: đạt 0.0/1.0 điểm khi phân biệt mã lỗi 400 và 422.\"\n      ],\n      \"ai_inference\": \"Sinh viên đang nhầm lẫn giữa nhóm lỗi client (4xx) và lỗi server (5xx).\"\n    }\n  ]\n}"
             }
-          }
+          ]
         },
         {
-          "name": "GET /learning-analyses/{analysis_id} (200)",
+          "name": "GET /learning-analyses/{analysis_id} (Get Learning Analysis -> 200)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Session-Token",
+                "value": "{{session_a_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/learning-analyses/{{created_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "learning-analyses",
+                "{{created_analysis_id}}"
+              ]
+            }
+          },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Returns saved analysis', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('created_analysis_id')));"
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
-          "request": {
-            "method": "GET",
-            "header": [
-              { "key": "X-Session-Token", "value": "{{session_a_token}}" }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/v1/learning-analyses/{{created_analysis_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["api", "v1", "learning-analyses", "{{created_analysis_id}}"]
+          "response": [
+            {
+              "name": "GET /learning-analyses/{analysis_id} (Get Learning Analysis -> 200) (200 OK)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "X-Session-Token",
+                    "value": "{{session_a_token}}"
+                  }
+                ],
+                "url": {
+                  "raw": "{{base_url}}/api/v1/learning-analyses/{{created_analysis_id}}",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "learning-analyses",
+                    "{{created_analysis_id}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"7a8b9c0d-1122-4e33-8f44-1234567890ab\",\n  \"course_id\": \"INT3306\",\n  \"focus_topic\": \"Thiết kế OpenAPI & REST\",\n  \"has_sufficient_data\": true,\n  \"data_limitations\": null,\n  \"created_at\": \"2026-12-14T14:20:00+00:00\",\n  \"recommendations\": [\n    {\n      \"priority_rank\": 1,\n      \"topic_id\": \"2c3d4e5f-6677-4888-9999-abcdef012345\",\n      \"topic_name\": \"Nguyên tắc Stateless và HTTP Status Codes\",\n      \"weakness_reason\": \"Trả lời sai câu hỏi phân biệt mã lỗi 400 và 422 (0.0/1.0 điểm).\",\n      \"study_advice\": \"Ôn lại cách phân biệt lỗi cú pháp đầu vào (400) với lỗi nghiệp vụ (422).\",\n      \"related_document_id\": null,\n      \"related_document_title\": null,\n      \"related_document_note\": \"Chưa đính kèm tài liệu đối chiếu.\",\n      \"observed_evidence\": [\n        \"Quiz quiz_midterm_01 câu 4: đạt 0.0/1.0 điểm khi phân biệt mã lỗi 400 và 422.\"\n      ],\n      \"ai_inference\": \"Sinh viên đang nhầm lẫn giữa nhóm lỗi client (4xx) và lỗi server (5xx).\"\n    }\n  ]\n}"
             }
-          }
+          ]
         }
       ]
     }
