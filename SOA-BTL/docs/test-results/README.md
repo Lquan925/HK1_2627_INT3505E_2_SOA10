@@ -1,6 +1,13 @@
-# Kết quả kiểm thử hệ thống (Sau khi merge `main` `f2b08e3`)
+# Kết quả kiểm thử hệ thống (Tuần 14 & Tuần 15)
 
-## I. Kiểm thử tự động (100% PASS)
+> **Báo cáo chính thức Tuần 15 (Final Release `v1.0.0`):**
+> - **Kiểm thử tự động & Độ phủ mã nguồn (`813` backend tests `88%` coverage + `67` extension tests):** [test-report.md](test-report.md)
+> - **Kiểm thử hiệu năng & tải Locust (`20` & `50` users, `0.00%` lỗi, phân tích bottleneck):** [performance-evidence.md](performance-evidence.md)
+> - **Script Load Test tái hiện được:** [tests/performance/locustfile.py](../../tests/performance/locustfile.py)
+
+---
+
+## I. Kiểm thử tự động (Mốc Tuần 14 — sau merge `main` `f2b08e3`)
 
 * **Danh sách Route Flask (`flask routes`):** Đủ **22/22** endpoint theo đặc tả OpenAPI v2.0.0 (`0` lệch prefix, `0` thiếu route), kèm 2 route liệt kê hỗ trợ Extension (`GET /api/v1/quiz-reviews`, `GET /api/v1/learning-analyses`).
 * **Unit + Integration Tests (`tests/unit` + `tests/integration` trên SQLite & PostgreSQL 17 / `pgvector 0.8.7`):** Đạt **745/745** bài kiểm thử (**100% PASS** trong `76.80s`, `0` failed, `0` skipped) — bao gồm `Auth/Consents`, `Documents` (`sync`/`search`/`summarize`/`pypdf`), `Chat GENERAL/RAG`, `Grade Planning`, `Quiz Reviews`, `Comment Suggestions`, `Learning Analyses`, `Gemini` client, `LocalDemoPortalAccess` và `OpenAPI` modular.
