@@ -46,6 +46,15 @@ def list_sessions(owner_id, filters):
     return [schemas.session_response(session) for session in repository.list_sessions(owner_id, **filters)]
 
 
+def list_sessions_paginated(owner_id, filters):
+    """Phiên bản V2 trả kèm tổng số bản ghi để tạo pagination envelope."""
+    items = list_sessions(owner_id, filters)
+    total = repository.count_sessions(
+        owner_id, course_id=filters["course_id"], mode=filters["mode"],
+    )
+    return items, total
+
+
 def require_history_access(owner_id, session):
     if session.mode == "COURSE_CONTEXT":
         require_course(owner_id, session.course_id)
@@ -86,6 +95,13 @@ def list_messages(owner_id, session_id, page):
             "quoted_snippet": citation.quoted_snippet, "location_label": citation.location_label,
         })
     return [schemas.message_response(message, by_message[message.id]) for message in messages]
+
+
+def list_messages_paginated(owner_id, session_id, page):
+    """Phiên bản V2 trả kèm tổng số tin nhắn sau khi kiểm tra đầy đủ quyền lịch sử."""
+    items = list_messages(owner_id, session_id, page)
+    total = repository.count_messages(owner_id, session_id)
+    return items, total
 
 
 def question_history(messages):

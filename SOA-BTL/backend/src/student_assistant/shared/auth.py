@@ -20,7 +20,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from flask import current_app, g, request
 
-from ..errors import bad_request, forbidden, unauthorized
+from ..errors import ApiError, bad_request, forbidden, unauthorized
 from ..extensions import db
 from ..modules.auth.models import ClientSession, ConsentCourse, DataConsent
 from . import jwt
@@ -111,6 +111,24 @@ def read_session_token() -> str | None:
             {"error": "AMBIGUOUS_SESSION_TOKEN"},
         )
     return bearer or legacy or None
+
+
+def read_bearer_token() -> str | None:
+    """Đọc riêng ``Authorization: Bearer <token>`` cho API v2 (bỏ ``X-Session-Token``)."""
+    legacy = (request.headers.get(SESSION_HEADER) or "").strip()
+    if legacy:
+        raise ApiError(
+            401,
+            "LEGACY_AUTH_NOT_SUPPORTED",
+            "API v2 không còn hỗ trợ header X-Session-Token. Vui lòng sử dụng Authorization: Bearer <JWT>.",
+            {"accepted_header": "Authorization: Bearer <JWT>"},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    authorization = (request.headers.get(AUTHORIZATION_HEADER) or "").strip()
+    if not authorization or not authorization.lower().startswith(BEARER_PREFIX):
+        return None
+    token = authorization[len(BEARER_PREFIX):].strip()
+    return token or None
 
 
 def resolve_session(token: str | None) -> ClientSession | None:

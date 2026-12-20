@@ -21,6 +21,9 @@ def register_security_headers(app: Flask) -> None:
             response.headers.setdefault("Pragma", "no-cache")
 
         if response.status_code == 401:
-            response.headers.setdefault("WWW-Authenticate", "Bearer, X-Session-Token")
+            if request.path.startswith("/api/v2/"):
+                response.headers.setdefault("WWW-Authenticate", "Bearer")
+            else:
+                response.headers.setdefault("WWW-Authenticate", "Bearer, X-Session-Token")
 
         return response

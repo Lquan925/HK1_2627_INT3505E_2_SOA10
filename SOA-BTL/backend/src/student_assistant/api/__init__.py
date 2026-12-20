@@ -9,6 +9,7 @@ from ..modules.documents.api import bp as documents_bp
 from ..modules.grade_planning.api import bp as grade_planning_bp
 from ..modules.quiz_review.api import bp as quiz_reviews_bp
 from ..modules.recommendations.api import bp as recommendations_bp
+from .v2 import chat_v2_bp, documents_v2_bp
 
 
 def register_blueprints(app: Flask) -> None:
@@ -22,6 +23,9 @@ def register_blueprints(app: Flask) -> None:
         (grade_planning_bp, "/api/v1"),
         (comments_bp, "/api/v1/comments"),
         (recommendations_bp, "/api/v1/learning-analyses"),
+        # API V2 (breaking changes: pagination envelope + Bearer-only auth)
+        (documents_v2_bp, "/api/v2/documents"),
+        (chat_v2_bp, "/api/v2/chat"),
     )
     for blueprint, prefix in blueprints:
         app.register_blueprint(blueprint, url_prefix=prefix)

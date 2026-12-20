@@ -36,6 +36,20 @@ def list_documents(owner_id, course_id, limit, offset):
     ).limit(limit).offset(offset)).all()
 
 
+def count_documents(owner_id, course_id) -> int:
+    statement = (
+        sa.select(sa.func.count())
+        .select_from(Document)
+        .where(
+            Document.client_session_id == owner_id,
+            document_consent(owner_id, Document.course_id),
+        )
+    )
+    if course_id is not None:
+        statement = statement.where(Document.course_id == course_id)
+    return int(db.session.scalar(statement) or 0)
+
+
 def sync_target(owner_id, metadata):
     return owned_documents(owner_id).where(
         Document.course_id == metadata.course_id,

@@ -50,6 +50,19 @@ def list_sessions(owner_id, *, course_id, mode, limit, offset):
     ).limit(limit).offset(offset)).all()
 
 
+def count_sessions(owner_id, *, course_id, mode) -> int:
+    statement = (
+        sa.select(sa.func.count())
+        .select_from(ChatSession)
+        .where(ChatSession.client_session_id == owner_id)
+    )
+    if course_id is not None:
+        statement = statement.where(ChatSession.course_id == course_id)
+    if mode is not None:
+        statement = statement.where(ChatSession.mode == mode)
+    return int(db.session.scalar(statement) or 0)
+
+
 def owned_messages(owner_id, session_id):
     return sa.select(ChatMessage).join(ChatSession).where(
         ChatSession.client_session_id == owner_id, ChatSession.id == session_id,
@@ -60,6 +73,19 @@ def list_messages(owner_id, session_id, *, limit, offset):
     return db.session.scalars(owned_messages(owner_id, session_id).order_by(
         ChatMessage.created_at.asc(), ChatMessage.id.asc(),
     ).limit(limit).offset(offset)).all()
+
+
+def count_messages(owner_id, session_id) -> int:
+    statement = (
+        sa.select(sa.func.count())
+        .select_from(ChatMessage)
+        .join(ChatSession)
+        .where(
+            ChatSession.client_session_id == owner_id,
+            ChatSession.id == session_id,
+        )
+    )
+    return int(db.session.scalar(statement) or 0)
 
 
 def recent_messages(owner_id, session_id):
