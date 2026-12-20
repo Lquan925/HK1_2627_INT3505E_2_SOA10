@@ -29,7 +29,20 @@ def register_api_docs(app: Flask) -> None:
             "/docs",
             "/openapi/openapi.yaml",
             config={
-                "app_name": "AI Student Assistant — Tài liệu API",
+                "app_name": "AI Student Assistant — Tài liệu API (V1)",
+                "validatorUrl": None,
+                "persistAuthorization": False,
+                "displayRequestDuration": True,
+            },
+        )
+    )
+    app.register_blueprint(
+        get_swaggerui_blueprint(
+            "/docs/v2",
+            "/openapi/openapi-v2.yaml",
+            blueprint_name="swagger_ui_v2",
+            config={
+                "app_name": "AI Student Assistant — Tài liệu API (V2)",
                 "validatorUrl": None,
                 "persistAuthorization": False,
                 "displayRequestDuration": True,

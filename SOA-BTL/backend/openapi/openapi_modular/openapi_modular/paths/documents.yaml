@@ -75,9 +75,10 @@
       mục thành công; đánh dấu nội dung thiếu, trả 422 DOCUMENT_UNREADABLE nếu không đọc được.
 /documents:
   get:
+    deprecated: true
     tags:
     - Documents
-    summary: Lấy danh sách tài liệu sinh viên có quyền truy cập theo môn học
+    summary: '[Deprecated] Lấy danh sách tài liệu sinh viên có quyền truy cập theo môn học (chuyển sang /api/v2/documents)'
     parameters:
     - name: course_id
       in: query
@@ -101,7 +102,27 @@
         default: 0
     responses:
       '200':
-        description: Danh sách metadata tài liệu
+        description: Danh sách metadata tài liệu (Deprecated — trả kèm header Deprecation, Sunset, Link, Warning)
+        headers:
+          Deprecation:
+            description: Đánh dấu endpoint V1 đã ngưng khuyến nghị sử dụng (RFC 9745).
+            schema:
+              type: string
+              example: 'true'
+          Sunset:
+            description: Thời điểm dự kiến ngừng hỗ trợ hoàn toàn endpoint V1 (RFC 8594).
+            schema:
+              type: string
+              example: Wed, 07 Apr 2027 00:00:00 GMT
+          Link:
+            description: Đường dẫn tới endpoint V2 thay thế (rel="successor-version") và đặc tả OpenAPI V2.
+            schema:
+              type: string
+              example: </api/v2/documents>; rel="successor-version", </openapi/openapi-v2.yaml>; rel="alternate"
+          Warning:
+            description: Thông điệp cảnh báo deprecation (HTTP Warning 299).
+            schema:
+              type: string
         content:
           application/json:
             schema:

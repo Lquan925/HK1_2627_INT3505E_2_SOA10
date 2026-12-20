@@ -1,0 +1,571 @@
+openapi: 3.0.3
+info:
+  title: AI Student Assistant API — V2
+  version: 2.0.0
+  description: 'Đặc tả OpenAPI cho các endpoint đã nâng cấp lên **API V2** (`/api/v2`)
+    của AI Student Assistant. Các thay đổi phá vỡ tương thích (breaking changes) so
+    với V1: (1) Chuẩn hóa phản hồi danh sách sang pagination envelope `{ "items":
+    [...], "pagination": { "limit", "offset", "total", "has_more" } }`; (2) Bỏ hoàn
+    toàn legacy header `X-Session-Token`, chỉ chấp nhận `Authorization: Bearer <JWT>`.
+    Các endpoint V1 tương ứng (`/api/v1/documents`, `/api/v1/chat/sessions`, `/api/v1/chat/sessions/{session_id}/messages`)
+    đã được đánh dấu `deprecated: true` và trả header `Deprecation`, `Sunset`, `Link`,
+    `Warning` theo RFC 8594 / RFC 9745. Xem tài liệu V1 tại `/docs`.'
+servers:
+- url: http://localhost:8000/api/v2
+  description: Backend local (Docker Compose hoặc Flask), phải được khởi động trước
+    khi thử API
+- url: '{baseUrl}/api/v2'
+  description: 'Backend tùy chỉnh: thay baseUrl bằng địa chỉ backend thực tế'
+  variables:
+    baseUrl:
+      default: http://localhost:8000
+tags:
+- name: Documents V2
+  description: Danh sách tài liệu học tập với pagination envelope chuẩn V2 và xác
+    thực Bearer-only.
+- name: Chat V2
+  description: Danh sách phiên hội thoại và lịch sử tin nhắn với pagination envelope
+    chuẩn V2 và xác thực Bearer-only.
+security:
+- bearerAuth: []
+paths:
+  /documents:
+    get:
+      tags:
+      - Documents V2
+      operationId: listDocumentsV2
+      summary: Lấy danh sách tài liệu có phân trang chuẩn V2
+      description: 'Phiên bản thay thế cho `GET /api/v1/documents`. Trả về object
+        gồm `items` và siêu dữ liệu `pagination` (`limit`, `offset`, `total`, `has_more`).
+        Chỉ chấp nhận `Authorization: Bearer <JWT>`; gửi `X-Session-Token` sẽ trả
+        `401 LEGACY_AUTH_NOT_SUPPORTED`.'
+      parameters:
+      - name: course_id
+        in: query
+        required: false
+        description: Mã môn học (bỏ trống để lấy tất cả môn được phép truy cập)
+        schema:
+          type: string
+          example: INT3306
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Danh sách metadata tài liệu kèm siêu dữ liệu phân trang chuẩn
+            V2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDocumentsResponse'
+              example:
+                items:
+                - id: eba1aa66-a675-46e5-995f-b1dabd0210fb
+                  course_id: INT3306
+                  external_doc_id: portal_doc_1024
+                  title: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+                  index_status: INDEXED
+                  created_at: '2026-12-14T14:00:00+00:00'
+                  is_partial_content: false
+                  source_url: https://portal.example.edu/courses/INT3306/files/1024
+                  source_revision: rev-1
+                pagination:
+                  limit: 50
+                  offset: 0
+                  total: 1
+                  has_more: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+  /chat/sessions:
+    get:
+      tags:
+      - Chat V2
+      operationId: listChatSessionsV2
+      summary: Lấy danh sách phiên hội thoại có phân trang chuẩn V2
+      description: 'Phiên bản thay thế cho `GET /api/v1/chat/sessions`. Trả về object
+        gồm `items` và siêu dữ liệu `pagination`. Chỉ chấp nhận `Authorization: Bearer
+        <JWT>`.'
+      parameters:
+      - name: course_id
+        in: query
+        required: false
+        schema:
+          type: string
+          example: INT3306
+      - name: mode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - GENERAL
+          - COURSE_CONTEXT
+          - MULTI_COURSE_SUMMARY
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Danh sách phiên hội thoại kèm siêu dữ liệu phân trang chuẩn
+            V2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChatSessionsResponse'
+              example:
+                items:
+                - id: 3f4a5b6c-7d8e-4f9a-8b0c-1d2e3f4a5b6c
+                  course_id: INT3306
+                  course_name: Kiến trúc hướng dịch vụ
+                  mode: COURSE_CONTEXT
+                  created_at: '2026-12-14T14:00:00+00:00'
+                pagination:
+                  limit: 50
+                  offset: 0
+                  total: 1
+                  has_more: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+  /chat/sessions/{session_id}/messages:
+    get:
+      tags:
+      - Chat V2
+      operationId: listChatMessagesV2
+      summary: Lấy lịch sử tin nhắn phiên hội thoại có phân trang chuẩn V2
+      description: 'Phiên bản thay thế cho `GET /api/v1/chat/sessions/{session_id}/messages`.
+        Trả về object gồm `items` và siêu dữ liệu `pagination`, giữ nguyên kiểm tra
+        quyền sở hữu, consent và phạm vi nguồn. Chỉ chấp nhận `Authorization: Bearer
+        <JWT>`.'
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: Lịch sử tin nhắn theo thứ tự thời gian kèm siêu dữ liệu phân
+            trang chuẩn V2
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedChatMessagesResponse'
+              example:
+                items:
+                - id: a1b2c3d4-0001-4000-8000-000000000001
+                  role: USER
+                  content: Sự khác biệt chính giữa REST và SOAP là gì?
+                  has_external_knowledge: false
+                  external_knowledge_note: null
+                  answer_status: null
+                  message_type: CHAT
+                  is_partial_content: false
+                  coverage_note: null
+                  citations: []
+                  created_at: '2026-12-14T14:01:00+00:00'
+                pagination:
+                  limit: 50
+                  offset: 0
+                  total: 1
+                  has_more: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '429':
+          $ref: '#/components/responses/RateLimitError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT HS256 do Backend cấp trong access_token của POST /client-sessions.
+        Chứa sub là client_session_id và hết hạn ngắn (mặc định 15 phút). Backend
+        vẫn kiểm tra phiên trong database, nên thu hồi phiên chặn cả JWT còn hạn.
+        Không phải token Portal hoặc JWT của nhà cung cấp AI.
+  responses:
+    BadRequestError:
+      description: Dữ liệu đầu vào sai định dạng hoặc vi phạm điều kiện ràng buộc
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnauthorizedError:
+      description: Thiếu, sai, hết hạn hoặc bị thu hồi X-Session-Token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ForbiddenError:
+      description: Không đủ consent theo mục đích/phạm vi hoặc không có quyền với
+        tài nguyên. Không tiết lộ dữ liệu của phiên khác.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFoundError:
+      description: Không tìm thấy tài nguyên yêu cầu
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimitError:
+      description: Vượt giới hạn tạo phiên hoặc gửi yêu cầu; có thể thử lại sau.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+      headers:
+        Retry-After:
+          description: Số giây chờ nếu server cung cấp.
+          schema:
+            type: integer
+            minimum: 0
+    ServiceUnavailableError:
+      description: Dịch vụ phụ thuộc tạm thời không khả dụng
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+      - error_code
+      - message
+      properties:
+        error_code:
+          type: string
+          example: INSUFFICIENT_GRADE_DATA
+        message:
+          type: string
+          example: Thiếu trọng số hoặc điểm của các bài quiz thành phần để thực hiện
+            dự tính.
+        details:
+          type: object
+          nullable: true
+          description: Thông tin bổ sung, ví dụ missing_fields, invalid_fields hoặc
+            scope; không chứa token hay dữ liệu riêng tư không cần thiết.
+    DocumentMetadata:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          example: INT3306
+          description: Mã tham chiếu Portal; ánh xạ portal_course_id. Không phải UUID
+            nội bộ.
+        external_doc_id:
+          type: string
+          example: portal_doc_1024
+          description: Mã tham chiếu Portal; ánh xạ portal_document_id. Không phải
+            UUID nội bộ.
+        title:
+          type: string
+          example: Bài giảng Chương 3 - Thiết kế RESTful API.pdf
+        index_status:
+          type: string
+          enum:
+          - PENDING
+          - INDEXED
+          - FAILED
+          example: INDEXED
+        created_at:
+          type: string
+          format: date-time
+        is_partial_content:
+          type: boolean
+        source_url:
+          type: string
+          format: uri
+          nullable: true
+        source_revision:
+          type: string
+          nullable: true
+      required:
+      - id
+      - course_id
+      - external_doc_id
+      - title
+      - index_status
+      - created_at
+      - is_partial_content
+      - source_url
+      - source_revision
+    ChatSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          nullable: true
+          example: INT3306
+          description: Mã môn Portal với COURSE_CONTEXT; null với GENERAL và MULTI_COURSE_SUMMARY.
+        course_name:
+          type: string
+          nullable: true
+          description: Tên môn nếu COURSE_CONTEXT và có thông tin; null với GENERAL
+            hoặc MULTI_COURSE_SUMMARY.
+        created_at:
+          type: string
+          format: date-time
+        mode:
+          type: string
+          enum:
+          - GENERAL
+          - COURSE_CONTEXT
+          - MULTI_COURSE_SUMMARY
+      required:
+      - id
+      - course_id
+      - course_name
+      - created_at
+      - mode
+    ChatCitation:
+      type: object
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+        document_title:
+          type: string
+          example: Bài giảng Tuần 2 - Web Services.pdf
+        quoted_snippet:
+          type: string
+        location_label:
+          type: string
+          nullable: true
+          example: Slide 18
+        document_id:
+          type: string
+          format: uuid
+      required:
+      - chunk_id
+      - document_title
+      - quoted_snippet
+      - location_label
+      - document_id
+    ChatMessageResponse:
+      type: object
+      description: Message SUMMARY lưu và trả lại nguyên is_partial_content và coverage_note
+        từ kết quả tóm tắt, kể cả khi lấy lịch sử.
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - USER
+          - ASSISTANT
+          example: ASSISTANT
+        content:
+          type: string
+        has_external_knowledge:
+          type: boolean
+          description: True nếu phản hồi có kiến thức LLM ngoài tài liệu. Với GENERAL,
+            câu trả lời không được coi là dữ liệu Portal; citations=[]. Với USER,
+            false và citations=[].
+          example: false
+        citations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatCitation'
+        created_at:
+          type: string
+          format: date-time
+        answer_status:
+          type: string
+          nullable: true
+          anyOf:
+          - type: string
+            enum:
+            - ANSWERED
+            - INSUFFICIENT_CONTEXT
+          - type: string
+            nullable: true
+            not:
+              type: string
+        message_type:
+          type: string
+          enum:
+          - CHAT
+          - SUMMARY
+        external_knowledge_note:
+          type: string
+          nullable: true
+          description: Nêu phần kiến thức ngoài nguồn; null nếu không có. GENERAL
+            ghi rõ không dựa trên tài liệu Portal.
+        is_partial_content:
+          type: boolean
+          description: Với SUMMARY, giữ giá trị từ SummarizeResponse; với CHAT luôn
+            false.
+        coverage_note:
+          type: string
+          nullable: true
+          description: Với SUMMARY, giữ ghi chú phạm vi từ SummarizeResponse; với
+            CHAT luôn null.
+      required:
+      - id
+      - role
+      - content
+      - has_external_knowledge
+      - citations
+      - created_at
+      - answer_status
+      - message_type
+      - external_knowledge_note
+      - is_partial_content
+      - coverage_note
+      oneOf:
+      - required:
+        - message_type
+        properties:
+          message_type:
+            type: string
+            enum:
+            - CHAT
+          is_partial_content:
+            type: boolean
+            enum:
+            - false
+          coverage_note:
+            type: string
+            nullable: true
+            enum:
+            - null
+      - required:
+        - message_type
+        properties:
+          message_type:
+            type: string
+            enum:
+            - SUMMARY
+          role:
+            type: string
+            enum:
+            - ASSISTANT
+          coverage_note:
+            type: string
+            minLength: 1
+    PaginationMeta:
+      type: object
+      required:
+      - limit
+      - offset
+      - total
+      - has_more
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 50
+        offset:
+          type: integer
+          minimum: 0
+          example: 0
+        total:
+          type: integer
+          minimum: 0
+          example: 12
+        has_more:
+          type: boolean
+          description: True nếu vẫn còn bản ghi phía sau trang hiện tại (`offset +
+            len(items) < total`).
+          example: false
+    PaginatedDocumentsResponse:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DocumentMetadata'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    PaginatedChatSessionsResponse:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatSession'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'
+    PaginatedChatMessagesResponse:
+      type: object
+      required:
+      - items
+      - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessageResponse'
+        pagination:
+          $ref: '#/components/schemas/PaginationMeta'

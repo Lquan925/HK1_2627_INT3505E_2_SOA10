@@ -1,8 +1,9 @@
 /chat/sessions:
   get:
+    deprecated: true
     tags:
     - Chat
-    summary: Lấy danh sách các phiên hội thoại của sinh viên
+    summary: '[Deprecated] Lấy danh sách các phiên hội thoại của sinh viên (chuyển sang /api/v2/chat/sessions)'
     parameters:
     - name: course_id
       in: query
@@ -33,7 +34,27 @@
         - MULTI_COURSE_SUMMARY
     responses:
       '200':
-        description: Danh sách phiên hội thoại
+        description: Danh sách phiên hội thoại (Deprecated — trả kèm header Deprecation, Sunset, Link, Warning)
+        headers:
+          Deprecation:
+            description: Đánh dấu endpoint V1 đã ngưng khuyến nghị sử dụng (RFC 9745).
+            schema:
+              type: string
+              example: 'true'
+          Sunset:
+            description: Thời điểm dự kiến ngừng hỗ trợ hoàn toàn endpoint V1 (RFC 8594).
+            schema:
+              type: string
+              example: Wed, 07 Apr 2027 00:00:00 GMT
+          Link:
+            description: Đường dẫn tới endpoint V2 thay thế (rel="successor-version") và đặc tả OpenAPI V2.
+            schema:
+              type: string
+              example: </api/v2/chat/sessions>; rel="successor-version", </openapi/openapi-v2.yaml>; rel="alternate"
+          Warning:
+            description: Thông điệp cảnh báo deprecation (HTTP Warning 299).
+            schema:
+              type: string
         content:
           application/json:
             schema:
@@ -106,9 +127,10 @@
       tài liệu. Đổi môn dùng phiên khác. MULTI_COURSE_SUMMARY chỉ tạo qua API tóm tắt.
 /chat/sessions/{session_id}/messages:
   get:
+    deprecated: true
     tags:
     - Chat
-    summary: Lấy lịch sử tin nhắn trong một phiên hội thoại
+    summary: '[Deprecated] Lấy lịch sử tin nhắn trong một phiên hội thoại (chuyển sang /api/v2/chat/sessions/{session_id}/messages)'
     parameters:
     - name: session_id
       in: path
@@ -131,7 +153,27 @@
         default: 0
     responses:
       '200':
-        description: Danh sách tin nhắn theo thứ tự thời gian
+        description: Danh sách tin nhắn theo thứ tự thời gian (Deprecated — trả kèm header Deprecation, Sunset, Link, Warning)
+        headers:
+          Deprecation:
+            description: Đánh dấu endpoint V1 đã ngưng khuyến nghị sử dụng (RFC 9745).
+            schema:
+              type: string
+              example: 'true'
+          Sunset:
+            description: Thời điểm dự kiến ngừng hỗ trợ hoàn toàn endpoint V1 (RFC 8594).
+            schema:
+              type: string
+              example: Wed, 07 Apr 2027 00:00:00 GMT
+          Link:
+            description: Đường dẫn tới endpoint V2 thay thế (rel="successor-version") và đặc tả OpenAPI V2.
+            schema:
+              type: string
+              example: </api/v2/chat/sessions/{session_id}/messages>; rel="successor-version", </openapi/openapi-v2.yaml>; rel="alternate"
+          Warning:
+            description: Thông điệp cảnh báo deprecation (HTTP Warning 299).
+            schema:
+              type: string
         content:
           application/json:
             schema:
