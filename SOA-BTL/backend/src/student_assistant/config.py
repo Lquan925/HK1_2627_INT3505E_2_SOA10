@@ -79,4 +79,5 @@ def get_config() -> dict:
         "RATE_LIMIT_AI_PER_MINUTE": _int_env("RATE_LIMIT_AI_PER_MINUTE", 30, minimum=0),
         "RATE_LIMIT_DEFAULT_PER_MINUTE": _int_env("RATE_LIMIT_DEFAULT_PER_MINUTE", 120, minimum=0),
         "AUDIT_LOG_ENABLED": _optional_bool_env("AUDIT_LOG_ENABLED"),
+        "API_DEPRECATION_SUNSET": os.getenv("API_DEPRECATION_SUNSET") or "Wed, 07 Apr 2027 00:00:00 GMT",
     }
