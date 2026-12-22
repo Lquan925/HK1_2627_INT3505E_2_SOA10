@@ -1,0 +1,30 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: default-webhook
+  group_by:
+    - alertname
+    - severity
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 5m
+  routes:
+    - matchers:
+        - severity = "critical"
+      receiver: critical-webhook
+      group_wait: 5s
+      repeat_interval: 2m
+
+receivers:
+  # Receiver mặc định: ghi nhận cảnh báo trên Alertmanager UI (http://127.0.0.1:9093)
+  # và gửi POST JSON tới webhook cục bộ hoặc Discord/Slack Webhook khi cần.
+  - name: default-webhook
+    webhook_configs:
+      - url: http://host.docker.internal:5001/alert
+        send_resolved: true
+
+  - name: critical-webhook
+    webhook_configs:
+      - url: http://host.docker.internal:5001/alert-critical
+        send_resolved: true

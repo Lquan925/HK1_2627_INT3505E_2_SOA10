@@ -1,0 +1,52 @@
+groups:
+  - name: student_assistant_api_alerts
+    interval: 10s
+    rules:
+      - alert: HighP95Latency
+        expr: >-
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket[1m]))
+          ) > 1.0
+        for: 30s
+        labels:
+          severity: warning
+          service: ai-student-assistant-api
+        annotations:
+          summary: "Độ trễ P95 API vượt ngưỡng 1 giây"
+          description: "Độ trễ P95 trong 1 phút gần nhất đang là {{ $value | printf \"%.3f\" }}s (ngưỡng > 1.0s)."
+
+      - alert: High5xxErrorRate
+        expr: >-
+          (
+            sum(rate(http_requests_total{status_class="5xx"}[1m]))
+            /
+            clamp_min(sum(rate(http_requests_total[1m])), 0.001)
+          ) > 0.05
+        for: 30s
+        labels:
+          severity: critical
+          service: ai-student-assistant-api
+        annotations:
+          summary: "Tỷ lệ lỗi HTTP 5xx vượt ngưỡng 5%"
+          description: "Tỷ lệ lỗi 5xx trong 1 phút gần nhất đạt {{ $value | humanizePercentage }} (ngưỡng > 5%)."
+
+      - alert: HighConcurrentRequests
+        expr: max(http_requests_in_progress) > 30
+        for: 15s
+        labels:
+          severity: warning
+          service: ai-student-assistant-api
+        annotations:
+          summary: "Số lượng request đồng thời vượt ngưỡng 30"
+          description: "Hệ thống đang xử lý đồng thời {{ $value }} request (ngưỡng > 30)."
+
+      - alert: DeprecatedApiTrafficDetected
+        expr: sum(increase(api_deprecated_requests_total[5m])) > 0
+        for: 10s
+        labels:
+          severity: info
+          service: ai-student-assistant-api
+        annotations:
+          summary: "Phát hiện lưu lượng còn gọi endpoint API v1 đã deprecated"
+          description: "Có {{ $value | printf \"%.0f\" }} request gọi endpoint /api/v1 deprecated trong 5 phút gần nhất. Kiểm tra tiến độ migration sang /api/v2."
