@@ -3,7 +3,7 @@
 - **Học phần:** Kiến trúc Hướng dịch vụ (INT3505E) — Nhóm SOA10
 - **Phiên bản phát hành (Final Release):** `v1.0.0`
 - **Hợp đồng API:** OpenAPI `3.0.3` ([openapi.yaml](../backend/openapi/openapi_modular/openapi_modular/openapi.yaml) | [openapi.bundled.yaml](../backend/openapi/openapi.bundled.yaml)) — `19` paths, `23` operations
-- **Tài liệu kỹ thuật liên quan:** [API Lifecycle Plan](lifecycle-plan.md) · [Quickstart & DX Guide](quickstart.md) · [Security Review Report](security-review.md) · [Database ERD](database.md) · [API Contract Audit](api_contract_audit.md) · [Evidence JSON](final-defense/evidence.json)
+- **Tài liệu kỹ thuật liên quan:** [API Lifecycle Plan](lifecycle-plan.md) · [Quickstart & DX Guide](quickstart.md) · [Security Review Report](security-review.md) · [Load Test Report (Locust)](testing/load-test-report.md) · [Database ERD](database.md) · [API Contract Audit](api_contract_audit.md) · [Evidence JSON](final-defense/evidence.json)
 
 ---
 
@@ -126,19 +126,21 @@ Toàn bộ số liệu dưới đây được trích xuất từ bằng chứng 
 
 **Phân tích phần chưa được kiểm thử tự động:** (1) Tương tác DOM trên phiên đăng nhập Portal UET thật (do chính sách không lưu thông tin đăng nhập thật vào repo — mới kiểm chứng qua DOM fixture và test thủ công); (2) Tải lớn đồng thời trực tiếp vào Gemini API thật (do giới hạn RPM/TPM của Free Tier).
 
-### 3.2. Hiệu năng HTTP API Cục bộ (Waitress 4 threads, 12 warm-up + 120 req/case)
-Fixture chuẩn: `soa-search-rag.sync.json` (8 sections, 5.045 ký tự, embedding 1.536 chiều giả lập để tách riêng độ trễ hệ thống khỏi độ trễ mạng AI provider). **Tỷ lệ lỗi: `0%` trên toàn bộ các ca đo.**
+### 3.2. Kiểm thử Tải thực tế bằng Locust `2.32.6` (Waitress 4 threads + PostgreSQL 17/`pgvector`)
+Toàn bộ số liệu kiểm thử tải HTTP cũ (chạy vòng lặp script nhỏ 1–4 client) đã được thay thế hoàn toàn bằng phép đo thực tế xuất trực tiếp từ công cụ chuẩn **Locust `2.32.6`** ([báo cáo chi tiết & biểu đồ](testing/load-test-report.md), kịch bản [locustfile.py](../tests/load/locustfile.py)). Hệ thống chạy trên stack Docker thật **Waitress `--threads=4` + PostgreSQL 17/`pgvector 0.8.7` + Stub AI có độ trễ kiểm soát** (`embed 15ms`, `chat 60ms`, `jitter ±10ms`) mô phỏng đầy đủ hành vi người dùng: tạo phiên Bearer JWT → cấp consent → đồng bộ tài liệu → gọi `GET /api/v2/documents`, `GET /api/v1/documents` (deprecated RFC 8594), `GET /api/v1/documents/search`, `POST /api/v1/grade-goals/{id}/calculate`, `GET /api/v1/consents`, `POST /api/v1/chat/sessions/{id}/messages` (`RAG` & `GENERAL`) và `GET /api/v2/chat/sessions/{id}/messages`.
 
-| Thao tác / Workload | Mức song song | `p50` (ms) | `p95` (ms) | Throughput (RPS) | Mã HTTP |
-| --- | :---: | :---: | :---: | :---: | :---: |
-| Chunking tài liệu mẫu (5.045 ký tự → 8 chunks) | In-process | `0.006` | `0.007` | — | — |
-| Chunking giới hạn tối đa (250.000 ký tự → 346 chunks, 11 batch 32) | In-process | `4.511` | `5.222` | — | — |
-| `POST /documents/sync` (tài liệu mới) | 1 VU | `97.52` | `130.07` | `10.12` | `201` (120/120) |
-| `POST /documents/sync` (tài liệu trùng payload — no-op re-index) | 1 VU | `58.27` | `95.26` | `14.60` | `200` (120/120) |
-| `GET /documents/search` (truy vấn vector top-k) | 1 VU | `60.56` | `93.18` | `14.16` | `200` (120/120) |
-| `GET /documents/search` (truy vấn vector top-k) | 4 VU | `109.68` | `164.43` | `26.80` | `200` (120/120) |
-| `POST /documents/summarize` (theo chủ đề) | 1 VU | `97.11` | `128.95` | `10.20` | `200` (120/120) |
-| `POST /documents/summarize` (theo chủ đề) | 4 VU | `162.82` | `214.14` | `21.19` | `200` (120/120) |
+| Kịch bản Locust | Cấu hình tải | Thời lượng | Tổng Req | Tỷ lệ lỗi | Throughput (RPS) | `p50` (ms) | `p90` (ms) | `p95` (ms) | `p99` (ms) | Báo cáo gốc |
+| --- | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | --- |
+| **Tải thường (`normal_10vu`)** | `full` · 10 VU (2/s) | `59.80s` | `632` | `0.00%` | `10.63` | `9` | `150` | `160` | `170` | [HTML](test-results/load/normal_10vu_report.html) · [JSON](test-results/load/normal_10vu_summary.json) |
+| **Tải cao (`high_50vu`)** | `full` · 50 VU (10/s) | `59.91s` | `3,116` | `0.00%` | `52.08` | `71` | `210` | `260` | `370` | [HTML](test-results/load/high_50vu_report.html) · [JSON](test-results/load/high_50vu_summary.json) |
+| **Stress Test (`stress_100vu`)** | `full` · 100 VU (20/s) | `60.65s` | `4,273` | `0.00%` | `70.54` | `520` | `910` | `1,000` | `1,200` | [HTML](test-results/load/stress_100vu_report.html) · [JSON](test-results/load/stress_100vu_summary.json) |
+| **Spike Test (`spike_10_to_100vu`)** | `full` · 10→100→10 VU | `80.45s` | `4,503` | `0.00%` | `56.05` | `360` | `720` | `930` | `1,300` | [HTML](test-results/load/spike_10_to_100vu_report.html) · [JSON](test-results/load/spike_10_to_100vu_summary.json) |
+| **Thuần DB (`db_only_50vu`)** | `db_only` · 50 VU (10/s) | `59.83s` | `3,058` | `0.00%` | `51.18` | `7` | `21` | `66` | `99` | [HTML](test-results/load/db_only_50vu_report.html) · [JSON](test-results/load/db_only_50vu_summary.json) |
+
+**Điểm đáng chú ý từ phép đo Locust thực tế:**
+- **Tách riêng chi phí DB và AI ở mức 50 VU:** Kịch bản thuần PostgreSQL (`db_only_50vu`) đạt **P50 = `7 ms`**, **P95 = `66 ms`** (`51.18 RPS`, `0%` lỗi), trong khi kịch bản đầy đủ có gọi Stub AI (`high_50vu`) có **P50 = `71 ms`**, **P95 = `260 ms`**.
+- **Ngưỡng bão hòa của Waitress 4 threads:** Ở mức **100 VU (`stress_100vu`)**, hệ thống đạt đỉnh **~70.54 RPS** với **0.00% lỗi**, nhưng hàng đợi đẩy **P95 chạm đúng `1,000 ms`** (khớp ngưỡng cảnh báo `P95 > 1s`).
+- **Phát hiện lỗi production trên Waitress:** Lần chạy đầu bằng Locust phát hiện `GET /api/v1/documents` trả `HTTP 500` do header `Warning` (RFC 8594) chứa ký tự tiếng Việt vi phạm chuẩn `latin-1` của WSGI; đã sửa sang ASCII trong `shared/deprecation.py` và kiểm chứng 0% lỗi trên toàn bộ 5 kịch bản.
 
 ### 3.3. Phân tích Bottleneck `pgvector` & Thực nghiệm Chỉ mục ANN (10.000 vector × 1.536 chiều)
 Để nhận diện điểm nghẽn hiệu năng khi dữ liệu tăng trưởng, nhóm đo truy vấn cosine top-10 trên bảng tổng hợp **10.000 vector 1.536 chiều** (`60` lượt đo sau `8` warm-up):
@@ -153,7 +155,7 @@ Fixture chuẩn: `soa-search-rag.sync.json` (8 sections, 5.045 ký tự, embeddi
 
 **Nhận diện vấn đề hiệu năng & Giải pháp cải tiến:**
 1. **Bottleneck 1 — Quét tuần tự `pgvector` khi không lọc phạm vi hẹp:** Khi số lượng chunk trong cùng một phạm vi vượt ngưỡng lớn, `Seq Scan` đẩy `p95` lên `80.16 ms`. **Giải pháp:** Kiến trúc hiện tại luôn ép lọc theo `owner + course + document_ids` (nhờ đó B-Tree `Bitmap Index Scan` giảm `p50` xuống còn **`2.41 ms`** với độ chính xác tuyệt đối `recall@10 = 1.0`). Khi mở rộng quy mô toàn trường và chốt cố định chiều embedding (`1536`), nhóm đã kiểm chứng thành công lệnh `CREATE INDEX CONCURRENTLY` cho **Partial HNSW Index** (`WHERE embedding_model = ... AND vector_dims(embedding) = 1536`) không khóa ghi bảng chính.
-2. **Bottleneck 2 — I/O đồng bộ khi gọi AI Provider trên Waitress 4 threads:** Các request gọi LLM/Embedding thật (độ trễ 1–5 giây) chiếm giữ worker thread của Waitress trong suốt thời gian chờ mạng. **Giải pháp:** Tách tác vụ sync/embedding lớn sang hàng đợi bất đồng bộ (Celery/RQ) hoặc nâng số worker/chuyển ASGI (FastAPI/Uvicorn) kèm streaming SSE ở phiên bản tiếp theo.
+2. **Bottleneck 2 — I/O đồng bộ khi gọi AI Provider trên Waitress 4 threads:** Thực nghiệm Locust cho thấy ở `50 VU`, API thuần DB chỉ có `p95 = 66 ms`, nhưng khi thêm luồng AI (kể cả với Stub AI 15–60 ms) và tăng lên `100 VU`, Waitress `--threads=4` bão hòa quanh `~70.5 RPS` và đẩy `p95` lên `1,000 ms` (với AI provider thật có độ trễ 1–5 giây, thread sẽ nghẽn sớm hơn nhiều). **Giải pháp:** Tách tác vụ sync/embedding lớn sang hàng đợi bất đồng bộ (Celery/RQ) hoặc nâng số worker/chuyển ASGI (FastAPI/Uvicorn) kèm streaming SSE ở phiên bản tiếp theo.
 
 ---
 

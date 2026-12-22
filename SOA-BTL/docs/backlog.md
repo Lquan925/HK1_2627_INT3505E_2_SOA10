@@ -18,16 +18,17 @@ Backend đạt **818** test gồm 382 unit, 417 integration và 19 E2E, với 0 
 
 Một vector pgvector 1.536 chiều dùng `4 × 1.536 + 8 = 6.152 byte`, khoảng **587 MiB cho 100.000 chunk** chỉ tính giá trị vector. Dung lượng thực tính thêm hàng, text, TOAST, index và các generation cũ được giữ để đọc citation. Cột `embedding` hiện là `Vector()` và có thể chứa các số chiều khác nhau. [Schema chunk](../backend/src/student_assistant/modules/documents/models.py) · [Định dạng vector](https://github.com/pgvector/pgvector/blob/v0.8.2/README.md#vector-type)
 
-### Baseline p50/p95 đo ngày 14/12/2026
+### Kết quả Kiểm thử Tải thực tế bằng Locust 2.32.6 (22/12/2026)
 
-Đo HTTP loopback trên Windows với Waitress 3.0.2 (4 luồng), PostgreSQL/pgvector trong Docker Desktop, fixture Thư viện Sao Mai có 5.045 ký tự và 8 chunk 1.536 chiều. Embedding, LLM và verifier Portal dùng adapter giả lập. Mỗi thao tác chạy ở hai mức 1 và 4 client, với 12 lượt làm ấm và 120 lượt đo cho mỗi mức. p50/p95 lấy theo nearest rank. Cả 960 request đo trả mã HTTP như kỳ vọng. [Mẫu đo và thông số](final-defense/evidence.json) · [Fixture](demo-data/soa-search-rag.sync.json)
+Số liệu HTTP tự đo cũ (1–4 client) đã được thay thế bằng kết quả đo thực tế xuất trực tiếp từ công cụ **Locust 2.32.6** trên stack Docker thật **Waitress 3.0.2 (`--threads=4`) + PostgreSQL 17/`pgvector 0.8.7` + Stub AI có độ trễ kiểm soát** (`embed 15ms`, `chat 60ms`, `jitter ±10ms`). Luồng tải mô phỏng đầy đủ: tạo phiên Bearer JWT → cấp consent → đồng bộ tài liệu → gọi `documents` V2/V1 (deprecated), `documents/search`, `grade-goals/calculate`, `consents`, `chat` (`RAG` & `GENERAL`) và lịch sử chat V2. [Báo cáo Load Test chi tiết](testing/load-test-report.md) · [Bằng chứng HTML/CSV/JSON](test-results/load/stress_100vu_report.html) · [Kịch bản Locust](../tests/load/locustfile.py)
 
-| Thao tác | 1 client p50 / p95 (ms) | 4 client p50 / p95 (ms) | 4 client (request/s) |
-| --- | ---: | ---: | ---: |
-| Sync tài liệu mới với `external_doc_id` riêng | 97,5 / 130,1 | 162,3 / 200,9 | 20,9 |
-| Sync lại cùng revision và nội dung | 58,3 / 95,3 | 74,5 / 97,5 | 39,6 |
-| Search `versioning` trong một tài liệu | 60,6 / 93,2 | 109,7 / 164,4 | 26,8 |
-| Summarize theo chủ đề `versioning` | 97,1 / 128,9 | 162,8 / 214,1 | 21,2 |
+| Kịch bản Locust | Cấu hình tải | Thời lượng | Tổng Req | Lỗi (%) | RPS | p50 / p90 / p95 (ms) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `normal_10vu` | `full` · 10 VU (2/s) | 59,80s | 632 | 0,00% | 10,63 | 9 / 150 / 160 |
+| `high_50vu` | `full` · 50 VU (10/s) | 59,91s | 3.116 | 0,00% | 52,08 | 71 / 210 / 260 |
+| `stress_100vu` | `full` · 100 VU (20/s) | 60,65s | 4.273 | 0,00% | 70,54 | 520 / 910 / 1.000 |
+| `spike_10_to_100vu` | `full` · 10→100→10 VU | 80,45s | 4.503 | 0,00% | 56,05 | 360 / 720 / 930 |
+| `db_only_50vu` | `db_only` · 50 VU (10/s) | 59,83s | 3.058 | 0,00% | 51,18 | 7 / 21 / 66 |
 
 Đo riêng `split_sections` trên văn bản lặp từ fixture đạt p50 **4,51 ms**, p95 **5,22 ms** cho 250.000 ký tự. Văn bản này sinh **346 chunk**, tương đương **11 batch** ở mức 32. Số lượng chịu ảnh hưởng của ranh giới câu và đoạn. Với đường sync có thay đổi, mỗi batch tuần tự cộng thêm thời gian gọi provider. Tập đo trên giữ chi phí parse PDF, mạng provider và retry ngoài số liệu. [Mẫu đo chunking](final-defense/evidence.json)
 
@@ -64,7 +65,7 @@ CREATE INDEX CONCURRENTLY ix_chunks_gemini1536_hnsw
 | Mã | Ưu tiên | Hạng mục | Phụ trách | Trạng thái | Tiêu chí nghiệm thu |
 | --- | --- | --- | --- | --- | --- |
 | T15-DOC-01 | P0 | Hồ sơ Final Defense | Hưng | Có slide và bằng chứng | 10 slide, dẫn được số liệu test/coverage, p50/p95, kiểm tra quyền, lộ trình API, DX và commit minh chứng của từng thành viên. [Bằng chứng](final-defense/evidence.json) · [Bảng phân công](modules.md) |
-| T15-DOC-02 | P0 | Đo baseline Documents | Hưng, Nam | Có phép đo local | Ghi p50/p95, throughput, lỗi và query plan. Nêu kích thước dữ liệu, số client và phạm vi AI giả lập. [Bằng chứng](final-defense/evidence.json) |
+| T15-DOC-02 | P0 | Kiểm thử tải chuẩn bằng Locust (10/50/100 VU, Spike, DB-only) | Kiên, Hưng, Nam | Đã đo thật bằng Locust 2.32.6 | Xuất báo cáo HTML/CSV/JSON trực tiếp từ Locust trên Waitress + PostgreSQL/pgvector + Stub AI (0% lỗi, 10–100 VU, đỉnh 70,54 RPS). [Báo cáo Load Test](testing/load-test-report.md) · [Bằng chứng](final-defense/evidence.json) |
 | T15-DOC-03 | P1 | Đo theo công đoạn với dữ liệu lab đại diện | Hưng, Nam | Cần đo | Đo parse/chunk, embedding từng batch/retry, SQL và commit trên PDF/JSON, phân biệt sync mới và sync trùng. Chạy tập 1k/10k/100k chunk, lọc theo scope hẹp/rộng, cache lạnh/ấm và mức song song 1/4/16. Ghi nhận cả tải kéo dài và provider thật theo quota. |
 | T15-DOC-04 | P1 | Giảm dữ liệu đọc khi sync và summarize | Hưng | Đề xuất | Thử fingerprint có phiên bản chunker cho sync trùng và chỉ đọc trường cần thiết khi tóm tắt. Giữ idempotency, lỗi `409` khi tranh chấp generation, nhãn nguồn và cờ tóm tắt một phần. |
 | T15-DOC-05 | P1 | So sánh exact, HNSW và IVFFlat | Hưng, Nam, Kiên | Có PoC SQL trên vector tổng hợp | Mục tiêu trên corpus đại diện là Recall@10 ≥ 95%, giữ mọi keyword hit trong top-k baseline và p95 SQL giảm ≥ 30% ở scope rộng. Scope hẹp giữ exact khi nhanh hơn. Kiểm chứng owner/consent/Portal, mixed dimensions, reindex và citation lịch sử trước khi bật ANN. |
