@@ -32,6 +32,16 @@ def _int_env(name: str, default: int, *, minimum: int = 0) -> int:
         return default
 
 
+def _float_env(name: str, default: float, *, minimum: float = 0.0) -> float:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return max(float(raw), minimum)
+    except ValueError:
+        return default
+
+
 def _optional_bool_env(name: str) -> bool | None:
     raw = (os.getenv(name) or "").strip().lower()
     if not raw:
@@ -80,4 +90,11 @@ def get_config() -> dict:
         "RATE_LIMIT_DEFAULT_PER_MINUTE": _int_env("RATE_LIMIT_DEFAULT_PER_MINUTE", 120, minimum=0),
         "AUDIT_LOG_ENABLED": _optional_bool_env("AUDIT_LOG_ENABLED"),
         "API_DEPRECATION_SUNSET": os.getenv("API_DEPRECATION_SUNSET") or "Wed, 07 Apr 2027 00:00:00 GMT",
+        # Monitoring & Alerting thresholds (P95 ms, tỷ lệ lỗi 5xx, số request đồng thời)
+        "ALERT_P95_THRESHOLD_MS": _float_env("ALERT_P95_THRESHOLD_MS", 1000.0, minimum=1.0),
+        "ALERT_ERROR_5XX_RATE_THRESHOLD": _float_env("ALERT_ERROR_5XX_RATE_THRESHOLD", 0.05, minimum=0.0),
+        "ALERT_CONCURRENT_REQUESTS_THRESHOLD": _int_env("ALERT_CONCURRENT_REQUESTS_THRESHOLD", 30, minimum=1),
+        "ALERT_MIN_SAMPLES": _int_env("ALERT_MIN_SAMPLES", 5, minimum=1),
+        "ALERT_COOLDOWN_SECONDS": _int_env("ALERT_COOLDOWN_SECONDS", 60, minimum=0),
+        "ALERT_WEBHOOK_URL": os.getenv("ALERT_WEBHOOK_URL") or "",
     }

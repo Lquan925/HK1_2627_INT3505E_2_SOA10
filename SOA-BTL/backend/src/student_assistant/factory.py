@@ -12,6 +12,7 @@ from .errors import register_error_handlers
 from .extensions import db, migrate
 from .logging import configure_logging
 from .shared.deprecation import register_api_deprecation
+from .shared.monitoring import register_monitoring
 from .shared.rate_limit import register_rate_limiter
 from .shared.security import register_security_headers
 
@@ -56,6 +57,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     migrate.init_app(app, db, directory="migrations")
     configure_logging(app)
+    register_monitoring(app)
     register_security_headers(app)
     register_api_deprecation(app)
     register_rate_limiter(app)

@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from flask import Flask, current_app, g, request
 
 from ..logging import AUDIT_LOGGER_NAME, sanitize_log_field
+from .monitoring import record_deprecated_api_hit
 
 DEFAULT_SUNSET_HTTP_DATE = "Wed, 07 Apr 2027 00:00:00 GMT"
 V2_SPEC_URL = "/openapi/openapi-v2.yaml"
@@ -116,6 +117,12 @@ def register_api_deprecation(app: Flask) -> None:
             successor_path, sunset_date
         ).items():
             response.headers.setdefault(header_name, header_value)
+
+        record_deprecated_api_hit(
+            method=request.method.upper(),
+            route=spec.rule,
+            successor=spec.successor_template,
+        )
 
         owner_id = getattr(g, "owner_id", None) or getattr(g, "client_session_id", None)
         payload = {
