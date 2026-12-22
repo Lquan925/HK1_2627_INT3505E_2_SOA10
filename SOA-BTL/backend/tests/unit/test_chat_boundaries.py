@@ -11,13 +11,16 @@ from student_assistant.modules.chat.errors import ChatError
 
 @pytest.mark.parametrize("limit,offset", [("1", "0"), ("100", "1"), ("100", "2147483647")])
 def test_pagination_valid_edges(limit, offset):
-    assert schemas.pagination(MultiDict(limit=limit, offset=offset)) == {"limit": int(limit), "offset": int(offset)}
+    assert schemas.pagination(MultiDict({"limit": limit, "offset": offset})) == {
+        "limit": int(limit),
+        "offset": int(offset),
+    }
 
 
 @pytest.mark.parametrize("limit,offset", [("0", "0"), ("101", "0"), ("1", "2147483648"), ("1", "-1")])
 def test_pagination_invalid_edges(limit, offset):
     with pytest.raises(ChatError):
-        schemas.pagination(MultiDict(limit=limit, offset=offset))
+        schemas.pagination(MultiDict({"limit": limit, "offset": offset}))
 
 
 def response(status, citations):

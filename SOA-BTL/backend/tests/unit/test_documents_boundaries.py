@@ -83,7 +83,8 @@ def test_quote_length_boundary(length, valid):
     ("PENDING", "r1", [("text", "p", "m", 3)], False),
 ])
 def test_reindex_decision_table(monkeypatch, indexed, revision, profile, expected):
-    monkeypatch.setattr(service.repository, "chunk_profile", lambda document: profile)
+    existing_profile = [("text", "p", "m", 3)]
+    monkeypatch.setattr(service.repository, "chunk_profile", lambda document: existing_profile)
     document = SimpleNamespace(index_status=indexed, source_revision=revision)
     metadata = SimpleNamespace(source_revision="r1")
     assert service.same_index(document, metadata, profile) is expected
