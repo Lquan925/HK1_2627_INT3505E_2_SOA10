@@ -93,8 +93,8 @@ def build_deprecation_headers(
             f'<{V2_SPEC_URL}>; rel="alternate"'
         ),
         "Warning": (
-            f'299 - "Deprecated API: Endpoint này sẽ ngừng hỗ trợ sau {sunset_date}. '
-            f'Vui lòng chuyển sang {successor_path}."'
+            f'299 - "Deprecated API: This endpoint will be sunset after {sunset_date}. '
+            f'Please migrate to {successor_path}."'
         ),
     }
 
