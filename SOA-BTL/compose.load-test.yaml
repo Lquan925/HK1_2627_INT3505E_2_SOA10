@@ -1,0 +1,98 @@
+# Overlay Docker Compose dành cho kiểm thử tải thực tế (Waitress + PostgreSQL/pgvector + Stub AI + Locust).
+#
+# Cách dùng:
+#   docker compose -f compose.yaml -f compose.load-test.yaml up -d --build --wait
+#   docker compose -f compose.yaml -f compose.load-test.yaml exec -T backend flask --app wsgi:app db upgrade
+#   ./tests/load/run_load_tests.sh all
+#
+# Không sửa mã nguồn backend production: `stub-ai` nói đúng giao thức Ollama REST
+# (`POST /api/embed`, `POST /api/chat`) nên backend gọi qua `OLLAMA_BASE_URL` y như thật.
+
+services:
+  stub-ai:
+    image: python:3.13-slim-bookworm
+    command:
+      - python
+      - /app/stub_ai_server.py
+      - --host
+      - 0.0.0.0
+      - --port
+      - "11434"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      STUB_EMBED_LATENCY_MS: ${STUB_EMBED_LATENCY_MS:-15}
+      STUB_CHAT_LATENCY_MS: ${STUB_CHAT_LATENCY_MS:-60}
+      STUB_JITTER_MS: ${STUB_JITTER_MS:-10}
+    volumes:
+      - ./tests/load/stub_ai_server.py:/app/stub_ai_server.py:ro
+    ports:
+      - "127.0.0.1:${STUB_AI_PORT:-11434}:11434"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:11434/health', timeout=2).close()",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+    init: true
+    restart: unless-stopped
+
+  backend:
+    environment:
+      # Khóa ký JWT dành riêng cho môi trường load test local (>= 32 bytes theo chuẩn HS256).
+      SECRET_KEY: ${SECRET_KEY:-local-load-test-flask-secret-key-min-32-bytes}
+      JWT_SECRET: ${JWT_SECRET:-local-load-test-jwt-secret-key-min-32-bytes-01}
+      JWT_TTL_SECONDS: ${JWT_TTL_SECONDS:-900}
+      # Mở khóa quyền local demo cho toàn bộ VU sinh viên ảo với môn học số (vd: course_id=7040).
+      LOCAL_DEMO_ENABLED: "true"
+      LOCAL_DEMO_OWNER_ID: "*"
+      LOCAL_DEMO_COURSE_IDS: "*"
+      # Trỏ LLM & Embedding sang Stub AI có độ trễ kiểm soát (không tốn quota Gemini/OpenAI).
+      LLM_PROVIDER: ollama
+      LLM_MODEL: stub-llm
+      EMBEDDING_PROVIDER: ollama
+      EMBEDDING_MODEL: stub-embed
+      EMBEDDING_DIMENSIONS: "1536"
+      OLLAMA_BASE_URL: http://stub-ai:11434
+      OLLAMA_CONTEXT_LENGTH: "32768"
+      AI_REQUEST_TIMEOUT_SECONDS: "30"
+      AI_MAX_RETRIES: "1"
+      # Tắt IP rate limit mặc định vì toàn bộ VU chạy từ 1 container Locust chung 1 IP nguồn.
+      # Đặt LOAD_RATE_LIMIT_ENABLED=true nếu muốn kiểm thử riêng hành vi 429 dưới tải cao.
+      RATE_LIMIT_ENABLED: ${LOAD_RATE_LIMIT_ENABLED:-false}
+      AUDIT_LOG_ENABLED: ${LOAD_AUDIT_LOG_ENABLED:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+      stub-ai:
+        condition: service_healthy
+
+  locust:
+    profiles: [load]
+    image: locustio/locust:2.32.6
+    working_dir: /mnt/locust
+    environment:
+      HOME: /tmp
+      LOAD_PROFILE: ${LOAD_PROFILE:-full}
+      LOAD_SHAPE: ${LOAD_SHAPE:-}
+      LOAD_COURSE_ID: ${LOAD_COURSE_ID:-7040}
+      LOAD_EXTERNAL_DOC_ID: ${LOAD_EXTERNAL_DOC_ID:-9001}
+      LOAD_WAIT_MIN: ${LOAD_WAIT_MIN:-0.5}
+      LOAD_WAIT_MAX: ${LOAD_WAIT_MAX:-1.5}
+      LOAD_CLEANUP_SESSIONS: ${LOAD_CLEANUP_SESSIONS:-false}
+      LOAD_SCENARIO_NAME: ${LOAD_SCENARIO_NAME:-adhoc}
+      LOCUST_JSON_SUMMARY: ${LOCUST_JSON_SUMMARY:-/mnt/results/adhoc_summary.json}
+    volumes:
+      - ./tests/load:/mnt/locust:ro
+      - ./docs/test-results/load:/mnt/results
+    ports:
+      - "127.0.0.1:${LOCUST_WEB_PORT:-8089}:8089"
+    depends_on:
+      backend:
+        condition: service_healthy
+    init: true
